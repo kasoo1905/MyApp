@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>My App</title>
+<style>
+body{margin:0;background:#0b1220;color:#fff;font:600 16px system-ui,sans-serif;color-scheme:dark}
+header{position:sticky;top:0;background:#000;display:flex;gap:12px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;font-size:20px;z-index:3}
+button,input,select{font:inherit;color:#fff;background:#334155;border:0;border-radius:10px;padding:10px 14px;max-width:100%;box-sizing:border-box}
+input,select{width:100%;margin:4px 0}.on,button.g{background:#0d9488}
+main{padding:0 12px 120px;max-width:560px;margin:auto}h1{font-size:23px;margin:16px 0 4px}p{color:#aab2be;font-size:14px;margin:4px 0 12px}
+.c{background:#263144;border:1px solid #5a677b;border-radius:18px;padding:12px 15px;margin:9px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:pre-line}
+.done{text-decoration:line-through;opacity:.5}
+nav{position:fixed;top:64px;left:8px;width:240px;max-height:80vh;overflow:auto;background:#1e293b;border:1px solid #5a677b;border-radius:16px;padding:8px;z-index:4}
+nav button{display:block;width:100%;text-align:left;background:none}nav hr{border-color:#64748b}
+#add{position:fixed;right:16px;bottom:calc(24px + env(safe-area-inset-bottom));border-radius:30px;padding:16px 26px}
+#dial{width:260px;height:260px;border-radius:50%;border:4px solid #5a677b;margin:20px auto;position:relative}
+#needle{position:absolute;left:125px;top:10px;width:10px;height:120px;background:#0d9488;transform-origin:5px 120px}
+</style></head><body>
+<header><button id="mb">☰</button><span>🕰️ My App</span></header><nav id="nav" hidden></nav><main id="m"></main><button id="add" class="g"></button>
+<script>
+const $=id=>document.getElementById(id), main=$('m');
+let S={lang:'en',t:0,link:'3181',times:{},notes:[],shop:[],spend:[],owe:[],owed:[],alarms:[],plans:[],tasbih:0,every:0,park:null,rates:{}},C={};
+try{Object.assign(S,JSON.parse(localStorage.getItem('app')||'{}'));C=JSON.parse(localStorage.getItem('sync')||'{}')}catch(e){}
+const L=(e,s,t)=>({en:e,sq:s,tr:t})[S.lang];
+const store=()=>{try{localStorage.setItem('app',JSON.stringify(S));localStorage.setItem('sync',JSON.stringify(C))}catch(e){}};
+const save=()=>{S.t=Date.now();C.dirty=true;store()};
+function el(tag,text,cls,click){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;if(click)e.onclick=click;return e}
+const put=(...a)=>{const e=el(...a);main.append(e);return e};
+function field(ph,val,type){const i=put('input');i.placeholder=ph;i.type=type||'text';i.value=val??'';return i}
+const head=(t,d)=>{put('h1',t);put('p',d)};
+const P=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'],N={en:P,sq:['Sabahu','Lindja','Dreka','Ikindia','Akshami','Jacia'],tr:['Sabah','Güneş','Öğle','İkindi','Akşam','Yatsı']};
+const pad=n=>String(n).padStart(2,'0'), hm=d=>pad(d.getHours())+':'+pad(d.getMinutes()), ymd=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+let page='prayer',adder=null;
+const lists={
+ notes:['📝',()=>L('Notes','Shënime','Notlar'),()=>L('Notes with reminders.','Shënime me kujtesë.','Hatırlatmalı notlar.'),['text','datetime-local']],
+ shop:['🛒',()=>L('Shopping list','Lista e blerjeve','Alışveriş listesi'),()=>L('Tap what you bought.','Prek çfarë bleve.','Aldığına dokun.'),['text']],
+ spend:['💸',()=>L('Expenses','Shpenzimet','Harcamalar'),()=>L('What you spent.','Çfarë shpenzove.','Harcadıkların.'),['text','number']],
+ owe:['📤',()=>L('I owe','Kam borxh','Verecek'),()=>L('Money you have to pay.','Para që duhet të paguash.','Ödemen gerekenler.'),['text','number']],
+ owed:['📥',()=>L('Owed to me','Më kanë borxh','Alacak'),()=>L('Money owed to you.','Para që të kanë borxh.','Sana verilecekler.'),['text','number']],
+ alarms:['⏰',()=>L('Alarm and Pill','Alarmi dhe ilaçet','Alarm ve ilaç'),()=>L('Rings here only while this page is open.','Bie këtu vetëm kur faqja është hapur.','Burada yalnız sayfa açıkken çalar.'),['time','text']],
+ plans:['🔕',()=>L('Schedule','Programi','Sessiz program'),()=>L('A browser cannot silence the phone. You get a notification while this page is open.','Shfletuesi nuk mund ta heshtë telefonin. Merr njoftim kur faqja është hapur.','Tarayıcı telefonu sessize alamaz. Sayfa açıkken bildirim gelir.'),['time','time']]};
+function form(k){const [, title,,types]=lists[k];main.replaceChildren();put('h1',title());
+ const f=types.map(t=>field(t=='number'?L('Amount','Shuma','Tutar'):t=='text'?L('Text','Teksti','Yazı'):'', '',t));
+ put('button',L('Save','Ruaj','Kaydet'),'g',()=>{if(!f[0].value)return;S[k].push({a:f[0].value,b:f[1]?.value||'',c:Date.now()});save();ask();show(k)});$('add').hidden=true}
+function list(k){const [,title,desc]=lists[k];head(title(),desc());
+ S[k].forEach((x,i)=>{const row=put('div',null,'c');
+  const txt=k=='plans'?x.a+' – '+x.b:[x.a,x.b.replace('T',' ')].filter(Boolean).join('  ·  ');
+  row.append(el('span',txt,x.done?'done':'',()=>{x.done=!x.done;save();show(k)}),el('button','✕','',()=>{if(confirm(L('Delete?','Të fshihet?','Silinsin mi?'))){S[k].splice(i,1);save();show(k)}}))});
+ if(['spend','owe','owed'].includes(k)){const m=new Date().getMonth();put('h1','Σ '+S[k].filter(x=>k=='spend'?new Date(x.c).getMonth()==m:!x.done).reduce((n,x)=>n+(+x.b||0),0))}
+ adder=()=>form(k)}
+async function loadTimes(){const y=new Date().getFullYear();try{const r=await fetch(`https://europe-west1-takvim-ch.cloudfunctions.net/getPrayerTimes/${S.link}/year/${y}`);const j=await r.json();S.times=j.prayerTimes||j;store();show('prayer')}
+ catch(e){alert(L('Could not load times.','Kohët nuk u ngarkuan.','Vakitler yüklenemedi.'))}}
+const views={
+ prayer(){head(N[S.lang]&&L('Prayer','Namazi','Namaz'),L('Prayer times of your mosque.','Kohët e xhamisë tënde.','Camindeki namaz vakitleri.'));
+  const d=S.times[ymd(new Date())]||{};put('div',new Date().toLocaleDateString(),'c on');
+  P.forEach((p,i)=>{const r=put('div',null,'c');r.append(el('span',N[S.lang][i]),el('span',d[p]||d[p.toLowerCase()]||'--:--'))});
+  const id=field('Mosque ID',S.link,'number');put('button',L('Update times','Përditëso','Vakitleri güncelle'),'g',()=>{S.link=id.value;save();loadTimes()});if(!S.times[ymd(new Date())]&&!views.tried){views.tried=1;loadTimes()}},
+ compass(){head(L('Qibla Compass','Busulla e Kibles','Kıble Pusulası'),L('Turn until the line points up.','Rrotullohu derisa vija të tregojë lart.','Çizgi yukarıyı gösterene kadar dön.'));
+  put('div').id='dial';const n=el('div');n.id='needle';$('dial').append(n);const out=put('h1','');let q=null;
+  const turn=e=>{const h=e.webkitCompassHeading??(e.alpha!=null?360-e.alpha:null);if(h!=null&&q!=null&&n.isConnected)n.style.transform=`rotate(${q-h}deg)`};
+  put('button',L('Start compass','Nis busullën','Pusulayı başlat'),'g',async()=>{try{await window.DeviceOrientationEvent?.requestPermission?.()}catch(e){}
+   navigator.geolocation.getCurrentPosition(p=>{const r=Math.PI/180,a=p.coords.latitude*r,dl=(39.8262-p.coords.longitude)*r,b=21.4225*r;q=(Math.atan2(Math.sin(dl),Math.cos(a)*Math.tan(b)-Math.sin(a)*Math.cos(dl))/r+360)%360;out.textContent='Qibla: '+Math.round(q)+'°'});
+   addEventListener('ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation',turn)})},
+ dhikr(){head(L('Dhikr Reminder','Kujtesa e dhikrit','Zikir'),L('Count tasbih and get reminders while the page is open.','Numëro tesbihun; kujtesa kur faqja është hapur.','Tesbih say; sayfa açıkken hatırlatır.'));
+  const b=put('button',S.tasbih,'g',()=>{b.textContent=++S.tasbih;navigator.vibrate?.(20);save()});b.style.cssText='width:100%;height:160px;font-size:60px';
+  put('button',L('Reset','Rivendos','Sıfırla'),'',()=>{S.tasbih=0;save();show('dhikr')});
+  put('p',L('Remind me','Kujtomë','Hatırlat'));[0,1,2,3].forEach(h=>put('button',h?h+' h':'Off',S.every==h?'on':'',()=>{S.every=h;save();ask();show('dhikr')}))},
+ tools(){head(L('Tools','Vegla','Araçlar'),L('Everyday helpers.','Ndihmës të përditshëm.','Günlük araçlar.'));
+  ['notes','shop','spend','owe','owed'].forEach(k=>put('div',lists[k][0]+'  '+lists[k][1](),'c',()=>show(k)));
+  put('div','🚗  '+L('Where is my car','Ku është makina','Arabam nerede'),'c',()=>show('park'));put('div','💱  '+L('Currency converter','Këmbimi valutor','Para çevirici'),'c',()=>show('money'))},
+ park(){head('🚗',L('Save where you parked.','Ruaj ku parkove.','Park yerini kaydet.'));
+  if(S.park){const m=Math.floor((Date.now()-S.park.t)/6e4);put('div',`⏱ ${m/60|0} h ${m%60} min`,'c');put('button',L('Directions','Udhëzime','Yol tarifi'),'',()=>open('https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+S.park.p))}
+  put('button','📍 '+L('I parked here','Parkova këtu','Buraya park ettim'),'g',()=>navigator.geolocation.getCurrentPosition(p=>{S.park={p:p.coords.latitude+','+p.coords.longitude,t:Date.now()};save();show('park')},()=>alert('GPS ✕')))},
+ money(){head('💱',L('Type in any row.','Shkruaj në çdo rresht.','Herhangi bir satıra yaz.'));const codes='MKD EUR TRY ALL RSD BAM CHF USD'.split(' '),f={};
+  codes.forEach(c=>{put('p',c);f[c]=field('0','','number');f[c].oninput=()=>codes.forEach(o=>{if(o!=c&&S.rates[c])f[o].value=(f[c].value/S.rates[c]*S.rates[o]).toFixed(2)})});
+  if(!views.rated){views.rated=1;fetch('https://open.er-api.com/v6/latest/EUR').then(r=>r.json()).then(j=>{S.rates=j.rates;store()}).catch(()=>{})}put('p','open.er-api.com')},
+ settings(){head(L('Settings','Cilësimet','Ayarlar'),L('Language, backup and sync.','Gjuha, kopja dhe sinkronizimi.','Dil, yedek ve eşitleme.'));
+  ['en','sq','tr'].forEach(l=>put('button',l.toUpperCase(),S.lang==l?'on':'',()=>{S.lang=l;save();show('settings')}));
+  put('p',L('Backup file','Skedari rezervë','Yedek dosyası'));
+  put('button','💾','',()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)]));a.download='myapp-web.json';a.click()});
+  const f=field('','','file');f.onchange=async()=>{try{Object.assign(S,JSON.parse(await f.files[0].text()));save();show('settings')}catch(e){alert('✕')}};
+  put('p','Firebase sync');const key=field('API key',C.key),db=field('Database URL',C.db),mail=field('Email',C.mail,'email'),pw=field(L('Password','Fjalëkalimi','Şifre'),'','password');
+  put('button',L('Sign in','Hyr','Giriş yap'),'g',async()=>{Object.assign(C,{key:key.value.trim(),db:db.value.trim().replace(/\/$/,''),mail:mail.value.trim()});
+   try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+C.key,{method:'POST',body:JSON.stringify({email:C.mail,password:pw.value,returnSecureToken:true})}),j=await r.json();
+   if(!j.refreshToken)throw j.error?.message;C.refresh=j.refreshToken;store();await pull();alert('✓')}catch(e){alert('✕ '+e)}})}};
+function show(p){page=p;adder=null;main.replaceChildren();$('nav').hidden=true;(views[p]||(()=>list(p)))();$('add').hidden=!adder;$('add').textContent=L('+ Add','+ Shto','+ Ekle')}
+$('add').onclick=()=>adder&&adder();
+$('mb').onclick=()=>{const n=$('nav');n.hidden=!n.hidden;n.replaceChildren();
+ [['prayer','🕌',L('Prayer','Namazi','Namaz')],['compass','🧭',L('Compass','Busulla','Pusula')],['dhikr','📿',L('Dhikr','Dhikri','Zikir')],0,['alarms','⏰','Alarm'],['plans','🔕',lists.plans[1]()],0,['tools','🧰',L('Tools','Vegla','Araçlar')],0,['settings','⚙️',L('Settings','Cilësimet','Ayarlar')]]
+ .forEach(x=>n.append(x?el('button',x[1]+'  '+x[2],page==x[0]?'on':'',()=>show(x[0])):el('hr')))};
+/* Sync: newest save wins */
+async function url(){const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+C.key,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:C.refresh})}),j=await r.json();return `${C.db}/users/${j.user_id}.json?auth=${j.id_token}`}
+async function pull(){if(!C.refresh)return;const u=await url(),j=await (await fetch(u)).json();
+ if(j&&j.data&&j.t>S.t){const d=JSON.parse(j.data);Object.assign(S,d);for(const k in lists)S[k]=d[k]||[];C.dirty=false;store();show(page)}else await push(u)}
+async function push(u){if(!C.refresh||!S.t)return;const {times,rates,...d}=S;const r=await fetch(u||await url(),{method:'PUT',keepalive:true,body:JSON.stringify({t:S.t,data:JSON.stringify(d)})});if(r.ok){C.dirty=false;store()}}
+document.addEventListener('visibilitychange',()=>{(document.hidden?(C.dirty?push():Promise.resolve()):pull()).catch(()=>{})});
+/* Alarms and reminders while the page is open */
+const ask=()=>window.Notification?.permission=='default'&&Notification.requestPermission();
+function ring(t){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.start();o.stop(a.currentTime+2)}catch(e){}try{new Notification(t)}catch(e){}setTimeout(()=>alert('⏰ '+t),100)}
+let last='';setInterval(()=>{const d=new Date(),n=hm(d),stamp=ymd(d)+n;if(stamp==last)return;last=stamp;
+ S.alarms.forEach(x=>!x.done&&x.a==n&&ring(x.b||'Alarm'));S.plans.forEach(x=>!x.done&&x.a==n&&ring(lists.plans[1]()+' '+x.a+' – '+x.b));
+ S.notes.forEach(x=>!x.done&&x.b==d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+n&&ring(x.a));
+ if(S.every&&d.getMinutes()==0&&d.getHours()%S.every==0)ring('📿 Dhikr')},5000);
+show('prayer');pull().catch(()=>{});
+</script></body></html>
