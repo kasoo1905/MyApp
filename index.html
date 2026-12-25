@@ -373,4 +373,15 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&page==='p
 /* Source's legacy standalone body starts here, after all adapters are ready. */
 applyAccent();show('prayer');pull().catch(()=>{});
 
-</script></body></html>
+</script><script>
+const openSettings=views.settings;
+views.settings=function(){openSettings();
+ for(const card of main.querySelectorAll(':scope>.native-card')){
+  const first=card.firstElementChild,d=el('details',null,'native-section'),body=el('div',null,'section-body');
+  d.append(el('summary',first.textContent),body);
+  if(first.tagName==='H2')first.remove();
+  body.append(...card.childNodes);card.replaceWith(d);
+ }};
+if(page==='settings')show('settings');
+</script>
+</body></html>
