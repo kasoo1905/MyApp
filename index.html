@@ -409,7 +409,7 @@ if(page==='settings')show('settings');
 const TR_ALL={EN:['🇬🇧','English'],TR:['🇹🇷','Turkish'],SQ:['🇦🇱','Albanian'],MK:['🇲🇰','Macedonian'],BS:['🇧🇦','Bosnian'],DE:['🇩🇪','German'],FR:['🇫🇷','French'],ES:['🇪🇸','Spanish'],RU:['🇷🇺','Russian'],IT:['🇮🇹','Italian'],SR:['🇷🇸','Serbian'],BG:['🇧🇬','Bulgarian'],EL:['🇬🇷','Greek'],NL:['🇳🇱','Dutch'],PL:['🇵🇱','Polish'],RO:['🇷🇴','Romanian'],HR:['🇭🇷','Croatian'],HU:['🇭🇺','Hungarian'],SV:['🇸🇪','Swedish'],PT:['🇵🇹','Portuguese'],AR:['🇸🇦','Arabic']};const TR_DEF=['EN','TR','SQ','MK','BS','DE','FR','ES','RU'],TR_OPTS=Object.keys(TR_ALL).filter(c=>c!=='AR').map(c=>[c,TR_ALL[c][0]+'  '+TR_ALL[c][1]]);
 views.translate=function(){
  head(L('Translator','Përkthyesi','Çevirmen'),L('Type in any row and the others are translated.','Shkruaj në çdo rresht dhe të tjerat përkthehen.','Herhangi bir satıra yaz, diğerleri çevrilir.'));
- const areas={},names={};let timer=null,busy=0;
+ const areas={},names={};let timer=null,busy=0,ctl=null;
  const status=el('p','');
  const trEdit=fill((S.trLangs||[]).filter(c=>c!=='AR'),TR_DEF,9),order=[...trEdit,'AR'],TR_LANGS=order.map(c=>[c,TR_ALL[c][0],TR_ALL[c][1]]);TR_LANGS.forEach(([code,flag,name],i)=>{names[code]=name;
   const row=put('div',null,'currency-row tr-row'),label=el('label',flag+'  '+code+(code!=='AR'?' ▾':'')),ta=el('textarea');if(code!=='AR'){label.classList.add('pick');label.onclick=()=>pickCode(L('Language','Gjuha','Dil'),code,TR_OPTS,trEdit.filter(c=>c!==code),x=>{const next=[...trEdit];next[i]=x;S.trLangs=next;save();show('translate')})}
@@ -418,7 +418,7 @@ views.translate=function(){
   ta.onfocus=()=>{fresh=true;setTimeout(()=>ta.select(),0)};
   ta.onclick=()=>{if(fresh){fresh=false;setTimeout(()=>ta.select(),0)}};
   ta.onblur=()=>{fresh=false};
-  ta.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>translateFrom(code,ta.value),700)};
+  ta.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>translateFrom(code,ta.value),350)};
   row.append(label,ta);areas[code]=ta});
  main.append(status);
  put('button',L('Clear','Pastro','Temizle'),'',()=>{Object.values(areas).forEach(a=>a.value='');status.textContent=''});
@@ -428,8 +428,9 @@ views.translate=function(){
   if(!S.gemKey){status.textContent=L('Add your Gemini API key in Settings.','Shto çelësin Gemini te Cilësimet.','Ayarlar’dan Gemini API anahtarını ekle.');return}
   const my=++busy;status.textContent=L('Translating…','Po përkthehet…','Çevriliyor…');
   const prompt='Translate the text below from '+names[src]+' into: '+targets.map(c=>names[c]+' ('+c+')').join(', ')+'. Return ONLY a JSON object with keys '+targets.join(', ')+' and the translations as values. No markdown, no explanation.\n\nText:\n'+t;
+  if(ctl)ctl.abort();ctl=new AbortController();const model=S.gemModel||'gemini-3.5-flash-lite',gc={responseMimeType:'application/json',temperature:0};gc.thinkingConfig=/^gemini-[3-9]/.test(model)?{thinkingLevel:'minimal'}:{thinkingBudget:0};
   try{
-   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(S.gemModel||'gemini-3.5-flash-lite')+':generateContent?key='+encodeURIComponent(S.gemKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(S.gemKey),{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:gc})});
    const j=await r.json();
    if(!r.ok)throw new Error(j.error?.message||r.status);
    const raw=j.candidates?.[0]?.content?.parts?.[0]?.text||'';
@@ -437,7 +438,7 @@ views.translate=function(){
    if(my!==busy)return;
    targets.forEach(c=>{if(obj[c]!=null)areas[c].value=obj[c]});
    status.textContent='';
-  }catch(e){if(my===busy)status.textContent=L('Translation failed: ','Përkthimi dështoi: ','Çeviri başarısız: ')+e.message}
+  }catch(e){if(e.name==='AbortError')return;if(my===busy)status.textContent=L('Translation failed: ','Përkthimi dështoi: ','Çeviri başarısız: ')+e.message}
  }
 };
 </script>
