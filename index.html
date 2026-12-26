@@ -386,6 +386,20 @@ views.settings=function(){openSettings();
   if(first.tagName==='H2')first.remove();
   body.append(...card.childNodes);card.replaceWith(d);
  }};
+const baseSettings=views.settings;
+views.settings=function(){baseSettings();
+ const card=el('div',null,'native-card');
+ card.append(el('h2',L('Translator API key','Çelësi i përkthimit','Çevirmen API anahtarı')));
+ card.append(el('p',L('Gemini key for the translator. Stored on this device only.','Çelësi Gemini për përkthyesin. Ruhet vetëm në këtë pajisje.','Çevirmen için Gemini anahtarı. Yalnızca bu cihazda saklanır.')));
+ const key=el('input');key.type='password';key.placeholder='Gemini API key';key.value=S.gemKey||'';key.setAttribute('aria-label','Gemini API key');
+ key.onchange=()=>{S.gemKey=key.value.trim();save()};
+ card.append(key);
+ main.append(card);
+ const first=card.firstElementChild,d=el('details',null,'native-section'),body=el('div',null,'section-body');
+ d.append(el('summary',first.textContent),body);first.remove();body.append(...card.childNodes);card.replaceWith(d);
+ const sig=el('p','by Kasımpaşa');sig.style.cssText='text-align:center;margin:24px 0 8px;font-weight:700;color:var(--grey)';
+ main.append(sig);
+};
 if(page==='settings')show('settings');
 </script>
 <script>
@@ -406,14 +420,11 @@ views.translate=function(){
   row.append(label,ta);areas[code]=ta});
  main.append(status);
  const trPool=Object.keys(TR_ALL).filter(c=>!order.includes(c));if(trPool.length){const sel=el('select');sel.setAttribute('aria-label',L('Add language','Shto gjuhë','Dil ekle'));const f0=el('option',L('+ Add language','+ Shto gjuhë','+ Dil ekle'));f0.value='';sel.append(f0);trPool.forEach(c=>{const o=el('option',TR_ALL[c][0]+'  '+TR_ALL[c][1]);o.value=c;sel.append(o)});sel.onchange=()=>{if(!sel.value)return;S.trLangs=[...order.filter(c=>c!=='AR'),sel.value];save();show('translate')};main.append(sel)}
- const key=field('Gemini API key',S.gemKey||'','password');
- key.onchange=()=>{S.gemKey=key.value.trim();save()};
- put('p',L('The key is stored on this device only.','Çelësi ruhet vetëm në këtë pajisje.','Anahtar yalnızca bu cihazda saklanır.'));
  put('button',L('Clear','Pastro','Temizle'),'',()=>{Object.values(areas).forEach(a=>a.value='');status.textContent=''});
  async function translateFrom(src,text){
   const t=text.trim(),targets=TR_LANGS.map(x=>x[0]).filter(c=>c!==src);
   if(!t){targets.forEach(c=>areas[c].value='');status.textContent='';return}
-  if(!S.gemKey){status.textContent=L('Add your Gemini API key below.','Shto çelësin Gemini më poshtë.','Aşağıya Gemini API anahtarını ekle.');return}
+  if(!S.gemKey){status.textContent=L('Add your Gemini API key in Settings.','Shto çelësin Gemini te Cilësimet.','Ayarlar’dan Gemini API anahtarını ekle.');return}
   const my=++busy;status.textContent=L('Translating…','Po përkthehet…','Çevriliyor…');
   const prompt='Translate the text below from '+names[src]+' into: '+targets.map(c=>names[c]+' ('+c+')').join(', ')+'. Return ONLY a JSON object with keys '+targets.join(', ')+' and the translations as values. No markdown, no explanation.\n\nText:\n'+t;
   try{
