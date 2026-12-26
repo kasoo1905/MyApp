@@ -401,4 +401,36 @@ views.translate=function(){
 window.addEventListener('message',e=>{if(translateFrame&&e.source===translateFrame.contentWindow&&e.data==='translate-menu'){addEventListener('popstate',()=>setTimeout(()=>$('mb').click()),{once:true});history.back()}});
 window.addEventListener('popstate',()=>{if(translateFrame)closeTranslate()});
 </script>
+<script>
+/* Uc yonlu esitleme (telefondaki Sync.kt ile ayni kurallar) */
+const SYNC_KEYS=['notes','shop','spend','budget','owe','owed','alarms','plans'];
+const canon=v=>v===null||v===undefined?'null':Array.isArray(v)?'['+v.map(canon).join(',')+']':typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
+function keyed(k,a){const m=new Map();for(const w of a||[]){const id=k==='shop'?w.a:k==='plans'?w.a+'|'+w.b:k==='alarms'?(w.x?.created??w.c):(w.x?.c??w.c);let n=0;while(m.has(id+'#'+n))n++;m.set(id+'#'+n,w)}return m}
+const sig=d=>SYNC_KEYS.map(k=>(d[k]||[]).map(canon).sort().join()).join(';')+';'+canon(d.park);
+function merge(base,local,remote){const out={};
+ for(const k of SYNC_KEYS){const b=keyed(k,base?.[k]),l=keyed(k,local[k]),r=keyed(k,remote[k]);out[k]=[];
+  for(const id of new Set([...r.keys(),...l.keys()])){const mine=l.get(id),theirs=r.get(id),old=b.get(id);
+   if(mine&&theirs)out[k].push(old&&canon(mine)===canon(old)?theirs:mine);else if(!old)out[k].push(mine||theirs)}}
+ out.park=base&&canon(local.park)===canon(base.park)?remote.park||null:local.park||(base?null:remote.park||null);
+ return out}
+let syncing=null,syncStatus='',syncTimer;
+async function doSync(){
+ const u=await url(),res=await fetch(u);if(!res.ok)throw Error('HTTP '+res.status);
+ const j=await res.json(),data=j&&j.data?JSON.parse(j.data):{},uid=u.split('?')[0];
+ let saved=null;try{saved=JSON.parse(localStorage.getItem('base'))}catch(e){}
+ const local=JSON.parse(JSON.stringify(S)),merged=merge(saved&&saved.uid===uid?saved.data:null,local,data);
+ const changed=sig(merged)!==sig(local);
+ if(changed){Object.assign(S,merged);store()}
+ if(!j||sig(merged)!==sig(data)){const t=Math.max(Date.now(),(j?.t||0)+1),r=await fetch(u,{method:'PUT',keepalive:JSON.stringify({...data,...merged}).length<30000,body:JSON.stringify({t,data:JSON.stringify({...data,...merged})})});if(!r.ok)throw Error('HTTP '+r.status)}
+ localStorage.setItem('base',JSON.stringify({uid,data:merged}));C.dirty=false;store();
+ if(changed&&!editing&&!document.querySelector('dialog[open]')&&!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)&&page!=='translate'&&page!=='settings')show(page)}
+pull=push=function(){if(!C.refresh)return Promise.resolve();
+ return syncing||(syncing=doSync().then(()=>{syncStatus='✓ '+new Date().toLocaleString()},e=>{syncStatus='✕ '+e.message}).finally(()=>{syncing=null;const n=$('syncStatus');if(n)n.textContent=syncStatus}))};
+setInterval(()=>{if(!document.hidden)pull()},20000);
+setInterval(()=>{if(C.dirty&&!syncing){clearTimeout(syncTimer);syncTimer=setTimeout(pull,500)}},2000);
+const baseSettings=views.settings;
+views.settings=function(){baseSettings();const body=[...main.querySelectorAll('details')].find(d=>d.textContent.includes('Firebase'))?.querySelector('.section-body');
+ if(body){const n=el('p',syncStatus,'browser-note');n.id='syncStatus';body.prepend(el('button','🔄 '+L('Sync now','Sinkronizo tani','Şimdi eşitle'),'wide',()=>pull()),n)}};
+pull();
+</script>
 </body></html>
