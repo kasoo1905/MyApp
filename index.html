@@ -300,6 +300,7 @@ noteForm=function(old){const o=old?noteRec(old):{c:Date.now(),t:'',n:'',d:0};let
 let alarmQuery='',alarmSort=0,alarmSearch=false;
 views.alarms=function(){head(L('Alarm and Pill','Alarmi dhe ilaçet','Alarm ve ilaç'),L('Set alarms and pill reminders.','Vendos alarme dhe kujtesa për ilaçe.','Alarm ve ilaç hatırlatıcısı kur.'));
  const toolbar=put('div',null,'toolbar');const search=el('button','⌕','',()=>{alarmSearch=!alarmSearch;show('alarms')}),more=el('button','⋮','',alarmMenu);search.setAttribute('aria-label',tr('search_hint','AlarmText'));more.setAttribute('aria-label',L('Alarm options','Opsionet e alarmit','Alarm seçenekleri'));toolbar.append(search,more);
+ search.remove();more.remove();
  if(alarmSearch){const i=field(tr('search_hint','AlarmText'),alarmQuery);i.oninput=()=>{alarmQuery=i.value;drawAlarms()}}
  const holder=put('div');function drawAlarms(){holder.replaceChildren();let all=S.alarms.filter(x=>!x.archived&&(!alarmQuery||(x.b+' '+(x.meta?.notes||'')).toLocaleLowerCase().includes(alarmQuery.toLocaleLowerCase())));all=[...all].sort((a,b)=>alarmSort===1?a.b.localeCompare(b.b):alarmSort===2?b.c-a.c:(a.done-b.done)||a.a.localeCompare(b.a));
  if(!all.length){holder.append(el('div',alarmQuery?tr('no_results','AlarmText'):tr('empty','AlarmText'),'empty alarm-empty'))}
