@@ -58,7 +58,7 @@ const lists={
  notes:['📝',()=>L('Notes','Shënime','Notlar'),()=>L('Notes with reminders.','Shënime me kujtesë.','Hatırlatmalı notlar.'),['text','datetime-local']],
  shop:['🛒',()=>L('Shopping list','Lista e blerjeve','Alışveriş listesi'),()=>L('Tap what you bought.','Prek çfarë bleve.','Aldığına dokun.'),['text']],
  spend:['💸',()=>L('Expenses','Shpenzimet','Harcamalar'),()=>L('What you spent.','Çfarë shpenzove.','Harcadıkların.'),['text','number']],
- budget:['💰',()=>L('My budget','Buxheti im','Bütçem'),()=>L('Your budget entries.','Regjistrimet e buxhetit.','Bütçe kayıtların.'),['text','number']],
+ budget:['💰',()=>L('Savings','Kursimet','Birikim'),()=>L('Your savings entries.','Regjistrimet e kursimeve.','Birikim kayıtların.'),['text','number']],
  owe:['📤',()=>L('I owe','Kam borxh','Verecek'),()=>L('Money you have to pay.','Para që duhet të paguash.','Ödemen gerekenler.'),['text','number']],
  owed:['📥',()=>L('Owed to me','Më kanë borxh','Alacak'),()=>L('Money owed to you.','Para që të kanë borxh.','Sana verilecekler.'),['text','number']],
  alarms:['⏰',()=>L('Alarm and Pill','Alarmi dhe ilaçet','Alarm ve ilaç'),()=>L('Rings here only while this page is open.','Bie këtu vetëm kur faqja është hapur.','Burada yalnız sayfa açıkken çalar.'),['time','text']],
@@ -182,7 +182,7 @@ function budgetForm(old){const o=old?bRec(old):{c:Date.now(),t:'',a:'',w:Date.no
    upsert('budget',old,{a:name,b:String(v),c:old?old.c:o.c,done:false,x:{...o,t:name,a:v,w,n:n.value.trim()}})}})}
 /* Butcem: kendi basina liste, diger araclarla karismaz */
 function budgetScreen(){const k='budget',icon=lists[k][0];S.budget=S.budget||[];
- head(lists[k][1](),L('Write your budget entries. Tap one to see the details.','Shkruaj regjistrimet e buxhetit. Prek për hollësitë.','Bütçe kayıtlarını yaz. Bilgileri görmek için dokun.'));
+ head(lists[k][1](),L('Write your savings entries. Tap one to see the details.','Shkruaj regjistrimet e kursimeve. Prek për hollësitë.','Birikim kayıtlarını yaz. Bilgileri görmek için dokun.'));
  if(!S.budget.length)put('p',L('Nothing here yet','Ende asgjë këtu','Henüz kayıt yok'));
  const all=[...S.budget].sort((a,b)=>(bRec(b).w||b.c)-(bRec(a).w||a.c));
  all.forEach(w=>{const o=bRec(w),c=row(icon,o.t,dmy(o.w||w.c),el('b',num(o.a)));
@@ -218,11 +218,12 @@ const views={
   [['notes','📝',lists.notes[1](),L('Notes with reminders','Shënime me kujtesë','Hatırlatmalı notlar')],
   ['shop','🛒',lists.shop[1](),L('Tick what you bought','Shëno çfarë bleve','Aldıklarını işaretle')],
   ['spend','💸',lists.spend[1](),L('Monthly total','Totali mujor','Aylık toplam')],
-  ['budget','💰',lists.budget[1](),L('Your budget entries','Regjistrimet e buxhetit','Bütçe kayıtların')],
+  ['budget','💰',lists.budget[1](),L('Your savings entries','Regjistrimet e kursimeve','Birikim kayıtların')],
   ['owe','📤',lists.owe[1](),L('Money you have to pay','Para që duhet të paguash','Ödemen gerekenler')],
   ['owed','📥',lists.owed[1](),L('Money owed to you','Para që të kanë borxh','Sana verilecekler')],
   ['park','🚗',L('Where is my car','Ku është makina','Arabam nerede'),L('Parking spot and time','Vendi dhe koha e parkimit','Park yeri ve süresi')],
   ['money','💱',L('Currency converter','Këmbimi valutor','Para çevirici'),L('10 currencies','10 valuta','10 para birimi')],
+  ...yeniMenu(),
   ['translate','🌐',L('Translator','Përkthyesi','Çevirmen'),L('Translate into several languages','Përkthe në disa gjuhë','Birden çok dile çeviri')]]
   .forEach(([k,icon,title,info])=>{const c=put('button',null,'t',()=>show(k)),text=el('span',title);text.append(el('small',info));c.append(el('i',icon),text,el('b','›'))})},
  park(){head('🚗',L('Save where you parked.','Ruaj ku parkove.','Park yerini kaydet.'));
@@ -441,5 +442,22 @@ views.translate=function(){
   }catch(e){if(e.name==='AbortError')return;if(my===busy)status.textContent=L('Translation failed: ','Përkthimi dështoi: ','Çeviri başarısız: ')+e.message}
  }
 };
+</script>
+<script>
+function yeniMenu(){return [['vardiya','🗓',L('Shifts','Ndërrimet','Vardiya'),''],['zekat','🤲',L('Zakat','Zekati','Zekât hesabı'),''],['yol','⛽',L('Trip cost','Kosto e rrugës','Yol masrafı'),''],['bavul','🧳',L('Packing list','Lista e valixhes','Bavul listesi'),'']]}
+function calc(hints,f){const i=hints.map(h=>field(h,'','number')),out=put('h1','');i.forEach(x=>x.oninput=()=>out.textContent=f(i.map(y=>+y.value||0)))}
+views.zekat=()=>{head(yeniMenu()[1][2],'');calc([L('Money','Paratë','Para'),L('Gold (grams)','Ari (gram)','Altın (gram)'),L('Price of 1 g gold','Çmimi i 1 g ari','1 gram altın fiyatı'),L('Trade goods','Mall tregtar','Ticaret malı'),L('Debts','Borxhet','Borçlar')],([m,g,p,x,d])=>{const t=m+g*p+x-d;return !p?L('Enter the gold price','Shkruaj çmimin e arit','Altın fiyatını yaz'):t<85*p?L('Below nisab: no zakat',"Nën nisab: s'ka zekat",'Nisabın altında: zekât yok'):(t*.025).toFixed(2)})};
+views.yol=()=>{head(yeniMenu()[2][2],'');calc([L('Distance (km)','Distanca (km)','Mesafe (km)'),L('Litres per 100 km','Litra për 100 km',"100 km'de litre"),L('Price per litre','Çmimi për litër','Litre fiyatı')],([k,l,p])=>(k*l/100*p).toFixed(2))};
+views.bavul=()=>{head(yeniMenu()[3][2],'');S.bag=S.bag||[];const keep=()=>{save();show('bavul')};
+ S.bag.forEach((b,n)=>{const row=put('div',null,'c'),c=el('input');c.type='checkbox';c.checked=b.on;c.onchange=()=>{b.on=c.checked;save()};row.append(c,' '+b.t+' ',el('button','✕','',()=>{S.bag.splice(n,1);keep()}))});
+ const i=field(L('New item','Send i ri','Yeni eşya'));put('button',L('Add','Shto','Ekle'),'g',()=>{if(i.value.trim()){S.bag.push({t:i.value.trim(),on:false});keep()}})};
+views.vardiya=()=>{head(yeniMenu()[0][2],'');const now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5;
+ const V=S.vard=S.vard||{start:today,first:0,hours:8},sh=d=>(((d-V.start+V.first)%4)+4)%4,keep=()=>{save();show('vardiya')},v=L('Shift','Ndërrimi','Vardiya'),h=L('h','orë','saat');
+ const panel=el('div',null,'c');panel.hidden=true;const b=put('button','☰','',()=>panel.hidden=!panel.hidden);b.style.cssText='display:block;margin-left:auto';main.append(panel);
+ const base=today-now.getDate()+1,len=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),m=[...Array(len)].map((_,i)=>sh(base+i)),a=m.filter(x=>x==0).length*V.hours,c=m.filter(x=>x==1).length*V.hours;
+ [v+' I: '+a+' '+h,v+' III: '+c+' '+h,L('Total','Gjithsej','Toplam')+': '+(a+c)+' '+h].forEach(x=>panel.append(el('p',x)));
+ const date=el('input');date.type='date';date.value=new Date(V.start*864e5).toISOString().slice(0,10);date.onchange=()=>{if(date.value){V.start=Date.parse(date.value)/864e5;keep()}};
+ panel.append(date,el('button',L('Start day is shift ','Dita e parë: ndërrimi ','İlk gün: Vardiya ')+(V.first?'III':'I'),'',()=>{V.first=1-V.first;keep()}),el('button',L('Hours per shift: ','Orë për ndërrim: ','Vardiya süresi: ')+V.hours,'',()=>{V.hours=V.hours==8?12:8;keep()}));
+ for(let d=today;d<today+60;d++){const s=sh(d);put('div',new Date(d*864e5).toLocaleDateString(S.lang,{timeZone:'UTC',weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})+' — '+(s==0?v+' I':s==1?v+' III':L('Off','Pushim','İzin')),'c')}};
 </script>
 </body></html>
