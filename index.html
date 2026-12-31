@@ -518,14 +518,6 @@ views.settings=function(){baseSet();const card=put('div',null,'native-card');car
 /* Gruplu notlar + ayri parca esitleme: users/<uid>/notes (Android ile ayni bicim) */
 const openG=new Set();
 function noteGroups(icon){
- const bar=el('div');bar.style.textAlign='right';const file=el('input');file.type='file';file.accept='.json';file.hidden=true;
- const act=el('div');act.hidden=true;bar.append(el('button','☰','',()=>{act.hidden=!act.hidden}),act,file);
- act.append(el('button','💾 '+L('Back up notes','Ruaj shënimet','Notları yedekle'),'wide',()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'myapp-notes',notes:S.notes.map(noteRec)})]));a.download='myapp-notlar.json';a.click()}),
-  el('button','📂 '+L('Restore notes','Rikthe shënimet','Notları geri yükle'),'wide',()=>file.click()),
-  el('button','🔄 '+L('Sync now','Sinkronizo tani','Şimdi eşitle'),'wide',()=>{if(!C.refresh)return alert(L('Sign in under Settings first','Hyr te Cilësimet','Önce Ayarlar’dan giriş yap'));syncNotes().then(()=>alert('✓')).catch(e=>alert('✕ '+e.message))}));
- file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(d.app!=='myapp-notes')throw 0;
-  const m=new Map(S.notes.map(w=>[noteRec(w).c,w]));d.notes.forEach(o=>m.set(o.c,{a:o.t,b:o.d?local(o.d):'',c:o.c,done:!!o.done,x:o}));S.notes=[...m.values()];save();show('notes')}catch(e){alert(L('Could not restore this file.','Skedari nuk u lexua.','Bu dosya geri yüklenemedi.'))}};
- main.append(bar);
  const g=new Map();[...S.notes].sort((a,b)=>b.c-a.c).forEach(w=>{const k=noteRec(w).g||'';if(!g.has(k))g.set(k,[]);g.get(k).push(w)});
  [...g.keys()].sort().forEach(k=>{const head_=row(openG.has(k)?'📂':'📁',k||L('General','Të përgjithshme','Genel'),String(g.get(k).length));head_.onclick=()=>{openG.delete(k)||openG.add(k);show('notes')};main.append(head_);
   if(openG.has(k))g.get(k).forEach(w=>{const o=noteRec(w),c=row(icon,o.t,(o.n||'').slice(0,80));c.onclick=()=>noteForm(w);main.append(c);sw(c,gone('notes',y=>y.c===w.c))})});
@@ -550,6 +542,30 @@ async function doNotes(tries=0){
 const mainPush=push,mainPull=pull;
 push=async u=>{await syncNotes();await mainPush(u)};
 pull=async()=>{await syncNotes();await mainPull()};
+
+/* Her sayfada Shifter gibi sag ust menu */
+const SEC={notes:['notes'],shop:['shop'],spend:['spend'],budget:['budget'],owe:['owe'],owed:['owed'],alarms:['alarms'],plans:['plans'],dhikr:['tasbih','every'],zekat:['zekat'],yol:['yol'],bavul:['packs']};
+function pageMenu(p){
+ main.querySelector('.pm')?.remove();if(['settings','vardiya','tr'].includes(p)||editing)return;
+ main.style.position='relative';const h=main.querySelector('h1');if(h){h.style.paddingRight='58px';if(h.nextElementSibling?.tagName==='P')h.nextElementSibling.style.paddingRight='58px'}
+ const keys=SEC[p],app=p==='notes'?'myapp-notes':'myapp-web-'+(keys?p:'all');
+ const wrap=el('div',null,'pm'),list=el('div'),file=el('input');file.type='file';file.accept='.json';file.hidden=true;list.hidden=true;
+ wrap.style.cssText='position:absolute;top:10px;right:10px;z-index:8;text-align:right';
+ const b=el('button','☰','',()=>{list.hidden=!list.hidden});b.setAttribute('aria-label','Menu');
+ b.style.cssText='width:46px;height:44px;padding:0;margin:0;border:0;border-radius:8px;background:#334155;color:#fff;font-size:22px';
+ list.style.cssText='margin-top:6px;background:#1e293b;border-radius:12px;padding:6px;min-width:220px';
+ const item=(t,f)=>{const x=el('button',t,'',()=>{list.hidden=true;f()});x.style.cssText='display:block;width:100%;text-align:left;margin:0;padding:12px;background:none;border:0;color:#fff';list.append(x)};
+ item('💾 '+L('Backup','Kopja rezervë','Yedekle'),()=>{const d=p==='notes'?{app,notes:S.notes.map(noteRec)}:{app,data:keys?Object.fromEntries(keys.map(k=>[k,S[k]])):S};const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)]));a.download=app+'.json';a.click()});
+ item('📂 '+L('Restore','Rikthe','Geri yükle'),()=>file.click());
+ item('🔄 '+L('Sync now','Sinkronizo tani','Şimdi eşitle'),()=>{if(!C.refresh)return alert(L('Sign in under Settings first','Hyr te Cilësimet','Önce Ayarlar’dan giriş yap'));pull().then(()=>alert('✓')).catch(e=>alert('✕ '+e.message))});
+ item('⚙️ '+L('Settings','Cilësimet','Ayarlar'),()=>show('settings'));
+ file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(d.app!==app)throw 0;
+  if(p==='notes'){const m=new Map(S.notes.map(w=>[noteRec(w).c,w]));d.notes.forEach(o=>m.set(o.c,{a:o.t,b:o.d?local(o.d):'',c:o.c,done:!!o.done,x:o}));S.notes=[...m.values()]}
+  else{if(!confirm(L('Replace the data on this page?','Të zëvendësohen të dhënat?','Bu sayfadaki veriler değiştirilsin mi?')))return;Object.assign(S,d.data)}
+  save();show(p)}catch(e){alert(L('Could not restore this file.','Skedari nuk u lexua.','Bu dosya geri yüklenemedi.'))}};
+ wrap.append(b,list,file);main.append(wrap);
+}
+const showPlain=show;show=function(p){showPlain(p);pageMenu(p)};
 show(page);pull().catch(()=>{});
 </script>
 </body></html>
