@@ -588,11 +588,7 @@ function pageMenu(p){
  b.style.cssText='width:46px;height:44px;padding:0;margin:0;border:0;border-radius:8px;background:#334155;color:#fff;font-size:22px';
  list.style.cssText='margin-top:6px;background:#1e293b;border-radius:12px;padding:6px;min-width:220px';
  const item=(t,f)=>{const x=el('button',t,'',()=>{list.hidden=true;f()});x.style.cssText='display:block;width:100%;text-align:left;margin:0;padding:12px;background:none;border:0;color:#fff';list.append(x)};
- item('💾 '+L('Backup','Kopja rezervë','Yedekle'),()=>{const d=p==='notes'?{app,notes:S.notes.map(noteRec)}:{app,data:keys?Object.fromEntries(keys.map(k=>[k,S[k]])):S};const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)]));a.download=app+'.json';a.click()});
- item('📂 '+L('Restore','Rikthe','Geri yükle'),()=>file.click());
- item('🔄 '+L('Sync now','Sinkronizo tani','Şimdi eşitle'),()=>{if(!C.refresh)return alert(L('Sign in under Settings first','Hyr te Cilësimet','Önce Ayarlar’dan giriş yap'));pull().then(()=>alert('✓')).catch(e=>alert('✕ '+e.message))});
  if(p==='notes')for(const [k,t] of [[DEL,'🗑 '+L('Deleted','Të fshira','Silinenler')],[OLD,'📝 '+L('Edited (old versions)','Versionet e vjetra','Düzeltilenler')]])item(t,()=>{curG=k;show('notes')});
- item('⚙️ '+L('Settings','Cilësimet','Ayarlar'),()=>show('settings'));
  file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(d.app!==app)throw 0;
   if(p==='notes'){const m=new Map(S.notes.map(w=>[noteRec(w).c,w]));d.notes.forEach(o=>m.set(o.c,{a:o.t,b:o.d?local(o.d):'',c:o.c,done:!!o.done,x:o}));S.notes=[...m.values()]}
   else{if(!confirm(L('Replace the data on this page?','Të zëvendësohen të dhënat?','Bu sayfadaki veriler değiştirilsin mi?')))return;Object.assign(S,d.data)}
@@ -636,5 +632,91 @@ views.settings=function(){preSync();
   for(const [k,n] of Object.entries(tools)){const row=el('label'),c=el('input');row.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:10px 0';c.type='checkbox';c.checked=shownTools().includes(k);c.style.cssText='width:24px;height:24px';c.onchange=()=>localStorage.setItem('shownTools',JSON.stringify(c.checked?[...shownTools(),k]:shownTools().filter(x=>x!==k)));row.append(el('span',n),c);body.append(row)}
   const n=el('input');n.type='password';n.placeholder=L('New password','Fjalëkalim i ri','Yeni şifre');body.append(n,el('button',L('Change password','Ndrysho fjalëkalimin','Şifreyi değiştir'),'',async()=>{if(!n.value)return;S.pw=[await sha(n.value)];save();n.value='';alert('✓')}))};draw()};
 if(page==='settings')show(page);else show(page);pull().catch(()=>{});
+</script>
+<style>
+.set-card .section-body{padding-top:6px}
+.sync-label{color:var(--teal);font-size:13px;font-weight:800;letter-spacing:.05em;margin:18px 0 4px}
+.sync-status{color:var(--grey);font-size:14px;margin:2px 0 6px}
+.sync-two{display:flex;gap:8px;margin-top:8px}.sync-two button{flex:1;margin:0}
+.sync-all{font-size:18px!important;padding:12px 0!important;border-bottom:1px solid var(--line)}
+.set-card .native-switch{font-size:16px;padding:8px 0}
+.set-card input:not([type=checkbox]){width:100%;margin-top:8px}
+.close-app{background:#b91c1c!important;font-weight:800;min-height:50px;margin-top:10px}
+.set-sign{text-align:center;margin:28px 0 8px;font-size:13px;opacity:.8;color:var(--grey)}
+</style>
+<script>
+/* v4: Ayarlar uygulamadaki gibi. Esitleme: Her sey + her bolum icin ayri anahtar. */
+for(const k of Object.keys(GROUPS))delete GROUPS[k];
+Object.assign(GROUPS,{alarms:['alarms'],plans:['plans'],vard:['vard'],zekat:['zekat'],yol:['yol'],packs:['packs'],notes:['notes'],shop:['shop'],spend:['spend'],budget:['budget'],owe:['owe'],owed:['owed'],park:['park'],dhikr:['tasbih','every']});
+if(!C.v4){const o=C.on||{},n={...o};
+ if(o.money)['spend','budget','owe','owed'].forEach(g=>n[g]=true);
+ if(o.tools)['vard','zekat','yol','packs','park'].forEach(g=>n[g]=true);
+ if(o.alarms)n.plans=true;delete n.money;delete n.tools;C.on=n;C.v4=1;store()}
+const allOn=()=>Object.keys(GROUPS).every(isOn);
+async function toggleAll(on){const gs=Object.keys(GROUPS);C.on={...C.on};for(const g of gs)C.on[g]=on;delete C.nbase;store();if(!on||!C.refresh)return;
+ await syncNotes();const {u,d}=await cloud();for(const g of gs)if(g!=='notes')for(const k of GROUPS[g]){const v=uni(S[k],d[k]);if(v!==undefined){S[k]=v;d[k]=v}}await put_(u,d)}
+/* Araclar uygulamadaki gibi hepsi gorunur; esitlenmeyenler bos kalir */
+shownTools=()=>[...yeniMenu().map(x=>x[0]),'notes','shop','spend','budget','owe','owed','park','money','translate'];
+const openSet={};
+views.settings=function(){
+ main.classList.add('native-settings');
+ const sec=(title,build,icon)=>{const d=put('details',null,'native-section set-card'),s=el('summary'),b=el('div',null,'section-body');if(icon)s.append(el('i',icon));s.append(el('span',title));d.append(s,b);build(b);const key='set:'+title;d.open=!!openSet[key];d.ontoggle=()=>{openSet[key]=d.open};return d};
+ const off=b=>noteText(b,browserOnly());
+ put('h1',tr('settings'),'settings-heading');
+ put('button',tr('close_app'),'wide close-app',()=>toast(browserOnly()));
+ put('p',tr('close_app_note'),'browser-note');
+ // Dil
+ sec(tr('language'),b=>{const r=el('div');r.style.cssText='display:flex;gap:6px';for(const code of ['en','sq','tr']){const x=el('button',code.toUpperCase(),'',()=>{S.lang=code;save();openSet['set:'+tr('language')]=true;show('settings')});x.style.cssText='flex:1;margin:0;padding:14px 0;border-radius:24px'+(S.lang===code?';background:var(--teal)':'');r.append(x)}b.append(r)});
+ // Izinler
+ sec(tr('permissions'),b=>{for(const [i,name] of [tr('dnd_access'),tr('no_battery'),tr('notif_allowed'),tr('notif_listener'),tr('exact_alarms'),L('Location','Vendndodhja','Konum'),L('Background location','Vendndodhja në sfond','Arka plan konumu'),L('Contacts','Kontaktet','Kişiler'),L('Display over other apps','Mbi aplikacionet e tjera','Diğer uygulamaların üzerinde göster'),L('Full-screen alarms','Alarme në ekran të plotë','Tam ekran alarmlar')].entries()){const r=el('div',null,'native-row');r.append(el('span',name,'grow'),el('button',i===2?tr('open'):'Android','small',()=>{if(i===2&&window.Notification)Notification.requestPermission().then(()=>show('settings'));else toast(browserOnly())}));b.append(r)}off(b)});
+ // Sessiz testi
+ sec(L('Test silence','Testo heshtjen','Sessiz testi'),b=>{b.append(el('button',tr('test_1min'),'wide',()=>toast(browserOnly())),el('button',tr('turn_dnd_off'),'wide',()=>toast(browserOnly())))});
+ // Aramalari reddet
+ sec(tr('busy_title'),b=>{b.append(nativeSwitch(tr('busy_title'),false,null,true));noteText(b,tr('busy_need'));b.append(el('button',tr('busy_grant'),'wide',()=>toast(browserOnly())),el('div',tr('style_title'),'plain-label'));nativeChips(b,[[0,tr('style_phone')],[1,tr('style_prayer')]],()=>{},0,true)});
+ // Kilit ekrani
+ sec(tr('lock_title'),b=>{b.append(nativeSwitch(tr('lock_title'),false,null,true));nativeChips(b,[[0,tr('lock_both')],[1,tr('lock_bat')],[2,tr('lock_wea')]],()=>{},0,true);b.append(nativeSwitch(tr('lock_next'),true,null,true),el('div',tr('lock_size'),'plain-label'));nativeChips(b,[[0,tr('lock_size_l')],[1,tr('lock_size_m')],[2,tr('lock_size_s')]],()=>{},0,true);off(b)});
+ // Alarm asistani
+ sec(L('Alarm assistant','Asistenti i alarmit','Alarm asistanı'),b=>{b.append(nativeSwitch(L('Alarm assistant','Asistenti i alarmit','Alarm asistanı'),S.assist!==false,on=>{S.assist=on;save()}));noteText(b,L('When you dismiss a My App alarm, it tells you the items below.','Kur mbyll alarmin e My App, të tregon informacionet më poshtë.','My App alarmını kapatınca aşağıdaki bilgileri söyler.'));for(const n of [L('Weather','Moti','Hava durumu'),L('Battery','Bateria','Batarya'),L('Next prayer','Namazi i radhës','Sıradaki namaz')])b.append(nativeSwitch(n,false,null,true));off(b)});
+ // Sarj / yagmur / flas
+ sec(L('Charging alarm','Alarmi i karikimit','Şarj alarmı'),b=>{b.append(nativeSwitch(L('Charging alarm','Alarmi i karikimit','Şarj alarmı'),!!S.chargeWarn,on=>{S.chargeWarn=on;save();ask()}));noteText(b,L('Warns you to unplug at 80% and to charge at 20%.','Të njofton ta heqësh në 80% dhe ta karikosh në 20%.','%80 olunca şarjdan çıkar, %20 olunca şarja tak diye uyarır.'))});
+ sec(L('Rain / snow warning','Njoftim për shi / borë','Yağmur / kar uyarısı'),b=>{b.append(nativeSwitch(L('Rain / snow warning','Njoftim për shi / borë','Yağmur / kar uyarısı'),!!S.rainWarn,on=>{S.rainWarn=on;save();ask()}));noteText(b,L('Morning notification (06:00-10:59) if it is raining or snowing.','Njoftim në mëngjes (06:00-10:59) nëse ka shi ose borë.','Yağmur veya kar varsa sabah (06:00-10:59) bildirim gelir.'))});
+ sec(L('Flash on silent calls','Blic për thirrjet në heshtje','Sessizde aramada flaş'),b=>{b.append(nativeSwitch(L('Flash on silent calls','Blic për thirrjet në heshtje','Sessizde aramada flaş'),false,null,true));noteText(b,L('The flash blinks when someone calls while the phone is silent.','Blici pulson kur dikush telefonon dhe telefoni është në heshtje.','Telefon sessizdeyken arama gelirse flaş yanıp söner.'));off(b)});
+ // Yedekleme
+ sec(L('Backup','Kopja rezervë','Yedekleme'),b=>{noteText(b,L('Saves all settings, alarms and silent schedules to a file. To restore, pick that file.','Ruan të gjitha cilësimet, alarmet dhe programet në një skedar. Për rikthim, zgjidh atë skedar.','Tüm ayarları, alarmları ve sessiz programları bir dosyaya kaydeder. Geri yüklemek için o dosyayı seç.'));
+  b.append(el('button','💾 '+L('Back up now','Ruaj tani','Şimdi yedekle'),'wide',()=>{const a=el('a'),u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.href=u;a.download='myapp-web.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}),
+   el('button','☁ '+L('Back up to Drive','Ruaj në Drive',"Drive'a yedekle"),'wide',()=>toast(browserOnly())),nativeSwitch(L('Back up automatically on exit','Ruaj automatikisht kur del','Çıkarken otomatik yedekle'),false,null,true));
+  const f=el('input');f.type='file';f.accept='.json,application/json';f.hidden=true;f.onchange=async()=>{try{const d=JSON.parse(await f.files[0].text());if(!d||typeof d!=='object')throw 0;Object.assign(S,d);save();show('settings');toast('✓')}catch(e){toast(L('Could not restore this backup.','Kopja nuk u rikthye.','Bu yedek geri yüklenemedi.'))}};
+  b.append(el('button','📂 '+L('Restore','Rikthe','Geri yükle'),'wide',()=>f.click()),f)});
+ // Senkronizasyon
+ sec(L('Sync','Sinkronizimi','Senkronizasyon'),b=>{
+  b.append(el('div',L('ACCOUNT','LLOGARIA','HESAP'),'sync-label'));
+  const st=el('p','','sync-status');const stat=()=>{st.textContent=C.refresh?(C.status||'✓ '+(C.mail||'')):L('Not signed in','Pa hyrë','Giriş yapılmadı')};stat();b.append(st);
+  const inp=(ph,v,t)=>{const i=el('input');i.placeholder=ph;i.type=t||'text';i.value=v||'';b.append(i);return i};
+  const key=inp('API key',C.key),db=inp('Database URL',C.db),mail=inp('Email',C.mail,'email'),pw=inp(L('Password','Fjalëkalimi','Şifre'),'','password');
+  const two=el('div',null,'sync-two');
+  const done=e=>{C.status=e?'✕ '+String(e).slice(0,120):'✓ '+new Date().toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).replace(',','');store();stat();toast(e?'✕ '+e:'✓')};
+  two.append(el('button',L('Sign in','Hyr','Giriş yap'),'g',async()=>{if(!pw.value)return toast(L('Enter the password','Shkruaj fjalëkalimin','Şifreyi yaz'));Object.assign(C,{key:key.value.trim(),db:db.value.trim().replace(/\/$/,''),mail:mail.value.trim()});
+   try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+C.key,{method:'POST',body:JSON.stringify({email:C.mail,password:pw.value,returnSecureToken:true})}),j=await r.json();if(!j.refreshToken)throw j.error?.message||'?';C.refresh=j.refreshToken;delete C.nbase;store();pw.value='';await pull();done()}catch(e){done(e.message||e)}}),
+   el('button','🔄 '+L('Sync now','Sinkronizo tani','Şimdi eşitle'),'',()=>{if(!C.refresh)return toast(L('Sign in first','Hyr së pari','Önce giriş yap'));st.textContent='…';pull().then(()=>done()).catch(e=>done(e.message||e))}));
+  b.append(two);
+  b.append(el('div',L('WHAT TO SYNC','ÇFARË TË SINKRONIZOHET','NE EŞİTLENSİN'),'sync-label'));
+  noteText(b,L('Only what you switch on is synced. The rest stays on this device.','Sinkronizohet vetëm ajo që ndez. Të tjerat mbeten në këtë pajisje.','Sadece açtıkların eşitlenir. Diğerleri bu cihazda kalır.'));
+  const rows=[];const all=nativeSwitch('🌐  '+L('Everything','Gjithçka','Her şey (tüm uygulama)'),allOn(),on=>{for(const r of rows)r.checked=on;toggleAll(on).catch(e=>toast('✕ '+e.message))});all.classList.add('sync-all');b.append(all);
+  const add=(g,icon,n)=>{const s=nativeSwitch(icon+'  '+n,isOn(g),on=>{toggle(g,on).catch(e=>toast('✕ '+e.message));all.querySelector('input').checked=allOn()});rows.push(s.querySelector('input'));b.append(s)};
+  add('alarms','⏰',L('Alarms and pills','Alarmet dhe ilaçet','Alarm ve ilaç'));
+  add('plans','🔕',L('Silent schedules','Programet e heshtjes','Sessiz programlar'));
+  b.append(el('div',L('TOOLS','VEGLAT','ARAÇLAR'),'sync-label'));
+  add('vard','🗓',L('Shifts','Ndërrimet','Vardiya'));add('zekat','🤲',L('Zakat','Zekati','Zekât hesabı'));add('yol','⛽',L('Trip cost','Kosto e rrugës','Yol masrafı'));add('packs','📋',L('My lists','Listat e mia','Listelerim'));
+  add('notes','📝',L('Notes','Shënime','Notlar'));add('shop','🛒',L('Shopping list','Lista e blerjeve','Alışveriş listesi'));add('spend','💸',L('Expenses','Shpenzimet','Harcamalar'));add('budget','💰',L('Savings','Kursimet','Birikim'));
+  add('owe','📤',L('I owe','Kam borxh','Verecek'));add('owed','📥',L('Owed to me','Më kanë borxh','Alacak'));add('park','🚗',L('Where is my car','Ku është makina','Arabam nerede'));add('dhikr','📿',L('Dhikr counter','Numëruesi i dhikrit','Zikir sayacı'));
+  if(!C.refresh)noteText(b,L('Sign in above first.','Së pari hyr më lart.','Önce yukarıdan giriş yap.'));
+  b.append(el('div',L('WEB PASSWORD','FJALËKALIMI I WEB-IT','WEB ŞİFRESİ'),'sync-label'));
+  const n=inp(L('New password','Fjalëkalim i ri','Yeni şifre'),'','password');
+  b.append(el('button',L('Change password','Ndrysho fjalëkalimin','Şifreyi değiştir'),'wide',async()=>{if(!n.value)return;S.pw=[await sha(n.value)];save();n.value='';toast('✓')}))},'🔄');
+ // Gemini
+ sec(L('Gemini API key','Çelësi Gemini API','Gemini API anahtarı'),b=>{noteText(b,L("Used by the Translator and to translate the selected mosque's name. Stored on this device only.","Përdoret nga Përkthyesi dhe për të përkthyer emrin e xhamisë së zgjedhur. Ruhet vetëm në këtë pajisje.","Çevirmen ve seçilen caminin adını çevirmek için kullanılır. Sadece bu cihazda saklanır."));const k=el('input');k.type='password';k.placeholder='AIza…';k.value=S.gemKey||'';k.oninput=()=>{S.gemKey=k.value.trim();save()};b.append(k,el('button','🔑 '+L('Get an API key','Merr një çelës API','API anahtarı al'),'wide',()=>window.open('https://aistudio.google.com/api-keys','_blank')))});
+ put('p','by kasmpasha','set-sign');
+};
+if(page==='settings')show('settings');
 </script>
 </body></html>
