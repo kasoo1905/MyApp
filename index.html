@@ -294,7 +294,7 @@ const oldMenu=$('mb').onclick;
 $('mb').onclick=()=>{oldMenu();document.querySelector('.menu-shade')?.remove();if(!$('nav').hidden){const shade=el('div',null,'menu-shade',()=>{$('nav').hidden=true;shade.remove()});document.body.append(shade)}};
 const oldField=field;field=function(ph,val,type){const i=oldField(ph,val,type);i.setAttribute('aria-label',ph||type||'Field');return i};
 /* Keep the source note data format. Only its editor presentation changes. */
-noteForm=function(old){const o=old?noteRec(old):{c:Date.now(),t:'',n:'',d:0};let t,n,d,time,enabled=!!o.d;
+noteForm=function(old){const o=old?noteRec(old):{c:Date.now(),t:'',n:'',d:0,g:curG||''};let t,n,d,time,enabled=!!o.d;
  newEditor(old?L('Edit note','Ndrysho shënimin','Notu düzenle'):L('New note','Shënim i ri','Yeni not'),f=>{
   t=nativeInput(f,L('Title','Titulli','Başlık'),o.t);t.placeholder=L('Title','Titulli','Başlık');
   f.append(el('label',L('Description','Përshkrimi','Açıklama')));n=el('textarea');n.value=o.n||'';n.placeholder=L('Description','Përshkrimi','Açıklama');n.setAttribute('aria-label',n.placeholder);f.append(n);
@@ -516,11 +516,44 @@ views.settings=function(){baseSet();const card=put('div',null,'native-card');car
  draw()};
 
 /* Gruplu notlar + ayri parca esitleme: users/<uid>/notes (Android ile ayni bicim) */
-const openG=new Set();
+let curG=null,byDate=false;
+const fold=s=>String(s||'').replace(/[İIı]/g,'i').toLowerCase();
+const gName=k=>k||L('General','Të përgjithshme','Genel');
+const gSplit=k=>{const m=gName(k).match(/^([^\p{L}\p{N} ]+) *(.+)$/u);return m?[m[1],m[2]]:['📁',gName(k)]};
+const css=(e,c)=>(e.style.cssText=c,e);
+const line='display:flex;align-items:center;gap:14px;padding:18px 4px;border-bottom:1px solid #2a2a2a;font-size:19px;font-weight:400;cursor:pointer';
+const boxCss='background:#141414;border:1px solid #333;border-radius:14px;padding:14px 18px;color:#fff;margin:0;min-width:0;font-size:17px';
+const backBtn=(f,c='')=>css(el('button','← Back','',f),'display:block;padding:14px;border:1.5px solid #f5c518;border-radius:14px;background:#141414;color:#f5c518;'+c);
 function noteGroups(icon){
- const g=new Map();[...S.notes].sort((a,b)=>b.c-a.c).forEach(w=>{const k=noteRec(w).g||'';if(!g.has(k))g.set(k,[]);g.get(k).push(w)});
- [...g.keys()].sort().forEach(k=>{const head_=row(openG.has(k)?'📂':'📁',k||L('General','Të përgjithshme','Genel'),String(g.get(k).length));head_.onclick=()=>{openG.delete(k)||openG.add(k);show('notes')};main.append(head_);
-  if(openG.has(k))g.get(k).forEach(w=>{const o=noteRec(w),c=row(icon,o.t,(o.n||'').slice(0,80));c.onclick=()=>noteForm(w);main.append(c);sw(c,gone('notes',y=>y.c===w.c))})});
+ const bar=css(el('div'),'display:flex;gap:10px;margin:8px 0'),q=css(el('input'),boxCss+';flex:1'),list=el('div');
+ q.placeholder=curG===null?L('Search folders or notes','Kërko','Klasör veya not ara'):L('Search','Kërko','Ara');
+ bar.append(q,css(el('button','⇅','',()=>{byDate=!byDate;draw()}),boxCss));main.append(bar,list);
+ function add(left,name,right,f){const r=css(el('div',null,'',f),line),n=css(el('span',name),'flex:1;overflow-wrap:anywhere');if(left)r.append(css(el('span',left),'font-size:30px'));r.append(n,css(el('span',right),'color:#aaa;font-size:15px;background:'+(left?'#222;border-radius:20px;padding:6px 16px':'none')));list.append(r);return r}
+ function draw(){list.replaceChildren();const s=fold(q.value);
+  if(curG===null){const g=new Map();S.notes.forEach(w=>{const k=noteRec(w).g||'',v=g.get(k)||{n:0,c:0};v.n++;v.c=Math.max(v.c,w.c);g.set(k,v)});
+   [...g].filter(([k])=>fold(gName(k)).includes(s)).sort((a,b)=>byDate?b[1].c-a[1].c:gSplit(a[0])[1].localeCompare(gSplit(b[0])[1],'tr')).forEach(([k,v])=>add(gSplit(k)[0],gSplit(k)[1],v.n,()=>{curG=k;show('notes');scrollTo(0,0)}));
+   if(!s)return}
+  S.notes.map(w=>[w,noteRec(w)]).filter(([w,o])=>(curG===null||(o.g||'')===curG)&&fold(o.t+'\n'+o.n).includes(s))
+   .sort((a,b)=>byDate?a[1].t.localeCompare(b[1].t,'tr'):b[1].c-a[1].c)
+   .forEach(([w,o])=>{const r=add('',o.t,new Date(o.c).toLocaleDateString({en:'en-GB',sq:'sq',tr:'tr'}[S.lang],{day:'numeric',month:'short'}),()=>noteRead(w,q.value));sw(r,gone('notes',y=>y.c===w.c))})}
+ q.oninput=draw;draw();
+ if(curG!==null)main.append(backBtn(()=>{curG=null;show('notes')},'position:sticky;bottom:12px;width:calc(100% - 130px);margin-top:14px'));
+}
+function noteRead(w,find=''){const o=noteRec(w),box=el('div'),top=el('div'),q=el('input'),page=el('div');let then=null;
+ css(box,'position:fixed;inset:0;z-index:20;background:#141414;display:flex;flex-direction:column');
+ css(top,'background:#222;padding:calc(12px + env(safe-area-inset-top)) 14px 12px');
+ css(q,boxCss+';width:100%;box-sizing:border-box');q.placeholder=L('Search in this note','Kërko në shënim','Bu notta ara');top.append(q);
+ css(page,'flex:1;overflow:auto;padding:12px 18px 30px;user-select:text');
+ const head_=css(el('div'),'display:flex;gap:8px;align-items:center;border-bottom:1px solid #2a2a2a;padding-bottom:10px');
+ head_.append(css(el('b',o.t),'flex:1;font-size:22px'),css(el('button','✎','',()=>{then=()=>noteForm(w);history.back()}),'background:none;border:0;color:#f5c518;margin:0;font-size:24px;width:auto'));
+ const body=css(el('div'),'white-space:pre-wrap;overflow-wrap:anywhere;font-size:20px;font-weight:400;line-height:1.5;color:#f2f2f2;padding-top:12px');
+ function draw(){const t=o.n||'',s=fold(q.value),h=fold(t);body.replaceChildren();let i=0;
+  if(s)for(let j;(j=h.indexOf(s,i))>=0;i=j+s.length)body.append(t.slice(i,j),el('mark',t.slice(j,j+s.length)));
+  body.append(t.slice(i));body.querySelector('mark')?.scrollIntoView({block:'center'})}
+ page.append(head_,body);const foot=css(el('div'),'border-top:1px solid #2a2a2a;padding:12px 14px calc(12px + env(safe-area-inset-bottom))');
+ foot.append(backBtn(()=>history.back(),'width:100%;margin:0'));box.append(top,page,foot);document.body.append(box);
+ q.value=find;q.oninput=draw;draw();history.pushState({read:1},'');
+ addEventListener('popstate',()=>{box.remove();if(then)setTimeout(then)},{once:true});
 }
 const canon=v=>Array.isArray(v)?'['+v.map(canon)+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k]))+'}':JSON.stringify(v);
 let noteJob=null;
