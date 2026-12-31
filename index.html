@@ -165,7 +165,7 @@ function shopForm(id,items){const lid=id??Date.now();
 function screens(k){const [icon,title]=lists[k];
  head(title(),k=='notes'?L('Write a note. Add a reminder and you get a notification then.','Shkruaj një shënim. Shto kujtesë dhe do të njoftohesh.','Not yaz. Hatırlatma eklersen o saatte bildirim gelir.'):k=='shop'?L('Create one list and write everything in it. Tap an item when you buy it.','Krijo një listë dhe shkruaj gjithçka në të. Prek artikullin kur ta blesh.','Bir liste oluştur, alacaklarını içine yaz. Aldığına dokun, üstü çizilsin.'):L('Write what you spent. Tap one to see it. The total is for this month.','Shkruaj shpenzimet. Prek për ta parë. Totali është për këtë muaj.','Harcamalarını yaz. Görmek için dokun. Toplam bu aya aittir.'));
  if(!S[k].length)put('p',L('Nothing here yet','Ende asgjë këtu','Henüz kayıt yok'));
- if(k=='notes'){[...S.notes].sort((a,b)=>b.c-a.c).forEach(w=>{const o=noteRec(w),c=row(icon,o.t,[o.n,o.d?'⏰ '+dmy(o.d)+' '+hm(new Date(o.d)):''].filter(Boolean).join('\n'));c.style.whiteSpace='pre-line';c.onclick=()=>noteForm(w);sw(c,gone(k,y=>y.c===w.c))});adder=()=>noteForm()}
+ if(k=='notes'){noteGroups(icon);adder=()=>noteForm()}
  else if(k=='shop'){const g=new Map();S.shop.forEach(x=>{const id=x.l||0;if(!g.has(id))g.set(id,[]);g.get(id).push(x)});
   [...g].sort((a,b)=>b[0]-a[0]).forEach(([id,it])=>{const edit=el('button','✎','',e=>{e.stopPropagation();shopForm(id,it)}),c=row(icon,it[0].lt||L('Shopping','Blerje','Alışveriş'),it.filter(x=>x.done).length+' / '+it.length,edit);
    it.forEach(x=>{const v=el('div',(x.done?'✓   ':'○   ')+x.a,x.done?'done':'',e=>{e.stopPropagation();x.done=!x.done;save();show(k)});v.style.padding='9px 6px';c.append(v)});sw(c,gone(k,y=>(y.l||0)===id))});adder=()=>shopForm(null,[])}
@@ -245,7 +245,7 @@ const views={
   put('p','Firebase sync');const key=field('API key',C.key),db=field('Database URL',C.db),mail=field('Email',C.mail,'email'),pw=field(L('Password','Fjalëkalimi','Şifre'),'','password');
   put('button',L('Sign in','Hyr','Giriş yap'),'g',async()=>{Object.assign(C,{key:key.value.trim(),db:db.value.trim().replace(/\/$/,''),mail:mail.value.trim()});
    try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+C.key,{method:'POST',body:JSON.stringify({email:C.mail,password:pw.value,returnSecureToken:true})}),j=await r.json();
-   if(!j.refreshToken)throw j.error?.message;C.refresh=j.refreshToken;store();await pull();alert('✓')}catch(e){alert('✕ '+e)}})}};
+   if(!j.refreshToken)throw j.error?.message;C.refresh=j.refreshToken;delete C.nbase;store();await pull();alert('✓')}catch(e){alert('✕ '+e)}})}};
 function show(p){try{uniqIds()}catch(e){}page=p;adder=null;main.replaceChildren();$('nav').hidden=true;(views[p]||(()=>list(p)))();$('add').hidden=!adder;$('add').textContent=L('+ Add','+ Shto','+ Ekle')}
 $('add').onclick=()=>adder&&adder();
 $('mb').onclick=()=>{const n=$('nav');n.hidden=!n.hidden;n.replaceChildren();
@@ -254,8 +254,8 @@ $('mb').onclick=()=>{const n=$('nav');n.hidden=!n.hidden;n.replaceChildren();
 /* Sync: newest save wins */
 async function url(){const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+C.key,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:C.refresh})}),j=await r.json();return `${C.db}/users/${j.user_id}.json?auth=${j.id_token}`}
 async function pull(){if(!C.refresh)return;const u=await url(),j=await (await fetch(u)).json();
- if(j&&j.data&&j.t>S.t){const d=JSON.parse(j.data);Object.assign(S,d);for(const k in lists)S[k]=d[k]||[];C.dirty=false;store();if(!editing)show(page)}else await push(u)}
-async function push(u){if(!C.refresh||!S.t)return;const {times,rates,...d}=S;const r=await fetch(u||await url(),{method:'PUT',keepalive:true,body:JSON.stringify({t:S.t,data:JSON.stringify(d)})});if(r.ok){C.dirty=false;store()}}
+ if(j&&j.data&&j.t>S.t){const d=JSON.parse(j.data);delete d.notes;Object.assign(S,d);for(const k in lists)if(k!='notes')S[k]=d[k]||[];C.dirty=false;store();if(!editing)show(page)}else await push(u)}
+async function push(u){if(!C.refresh||!S.t)return;const {times,rates,notes,...d}=S;const r=await fetch(u||await url(),{method:'PATCH',keepalive:true,body:JSON.stringify({t:S.t,data:JSON.stringify(d)})});if(r.ok){C.dirty=false;store()}}
 document.addEventListener('visibilitychange',()=>{(document.hidden?(C.dirty?push():Promise.resolve()):pull()).catch(()=>{})});
 /* Alarms and reminders while the page is open */
 const ask=()=>window.Notification?.permission=='default'&&Notification.requestPermission();
@@ -298,6 +298,7 @@ noteForm=function(old){const o=old?noteRec(old):{c:Date.now(),t:'',n:'',d:0};let
  newEditor(old?L('Edit note','Ndrysho shënimin','Notu düzenle'):L('New note','Shënim i ri','Yeni not'),f=>{
   t=nativeInput(f,L('Title','Titulli','Başlık'),o.t);t.placeholder=L('Title','Titulli','Başlık');
   f.append(el('label',L('Description','Përshkrimi','Açıklama')));n=el('textarea');n.value=o.n||'';n.placeholder=L('Description','Përshkrimi','Açıklama');n.setAttribute('aria-label',n.placeholder);f.append(n);
+  f.append(el('label',L('Group','Grupi','Grup')));const gi=el('input');gi.value=o.g||'';gi.oninput=()=>o.g=gi.value.trim();f.append(gi);
   const when=el('div',null,'note-reminder'),start=new Date(o.d||Date.now()+3600000);when.hidden=!enabled;
   f.append(nativeSwitch('⏰  '+L('Reminder','Kujtesë','Hatırlatma'),enabled,on=>{enabled=on;when.hidden=!on}));d=dateInput(when,iso(start.getTime()),L('Reminder date','Data e kujtesës','Hatırlatma tarihi'));time=dateInput(when,hm(start),L('Reminder time','Ora e kujtesës','Hatırlatma saati'),'time');f.append(when);noteText(f,L('Return with ← to save automatically. Reminders need this page to stay open.','Kthehu me ← për të ruajtur. Kujtesat kërkojnë që faqja të jetë hapur.','← ile geri dönünce otomatik kaydedilir. Hatırlatma için bu sayfa açık kalmalıdır.'));
  },()=>{const body=n.value.trim(),name=t.value.trim()||body.split('\n')[0];if(!name)return;const at=enabled?new Date(d.value+'T'+time.value).getTime():0;upsert('notes',old,{a:name,b:at?local(at):'',c:old?old.c:o.c,done:false,x:{...o,t:name,n:body,d:at,done:false}})})};
@@ -513,5 +514,42 @@ views.settings=function(){baseSet();const card=put('div',null,'native-card');car
   for(const [k,n] of Object.entries(names)){const row=el('label'),c=el('input');row.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:10px 0';c.type='checkbox';c.checked=shownTools().includes(k);c.style.cssText='width:24px;height:24px';c.onchange=()=>localStorage.setItem('shownTools',JSON.stringify(c.checked?[...shownTools(),k]:shownTools().filter(x=>x!==k)));row.append(el('span',n),c);card.append(row)}
   card.append(el('button',L('Lock','Mbyll','Kilitle'),'',()=>{toolsOpen=false;draw()}))};
  draw()};
+
+/* Gruplu notlar + ayri parca esitleme: users/<uid>/notes (Android ile ayni bicim) */
+const openG=new Set();
+function noteGroups(icon){
+ const bar=el('div');bar.style.textAlign='right';const file=el('input');file.type='file';file.accept='.json';file.hidden=true;
+ const act=el('div');act.hidden=true;bar.append(el('button','☰','',()=>{act.hidden=!act.hidden}),act,file);
+ act.append(el('button','💾 '+L('Back up notes','Ruaj shënimet','Notları yedekle'),'wide',()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'myapp-notes',notes:S.notes.map(noteRec)})]));a.download='myapp-notlar.json';a.click()}),
+  el('button','📂 '+L('Restore notes','Rikthe shënimet','Notları geri yükle'),'wide',()=>file.click()),
+  el('button','🔄 '+L('Sync now','Sinkronizo tani','Şimdi eşitle'),'wide',()=>{if(!C.refresh)return alert(L('Sign in under Settings first','Hyr te Cilësimet','Önce Ayarlar’dan giriş yap'));syncNotes().then(()=>alert('✓')).catch(e=>alert('✕ '+e.message))}));
+ file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(d.app!=='myapp-notes')throw 0;
+  const m=new Map(S.notes.map(w=>[noteRec(w).c,w]));d.notes.forEach(o=>m.set(o.c,{a:o.t,b:o.d?local(o.d):'',c:o.c,done:!!o.done,x:o}));S.notes=[...m.values()];save();show('notes')}catch(e){alert(L('Could not restore this file.','Skedari nuk u lexua.','Bu dosya geri yüklenemedi.'))}};
+ main.append(bar);
+ const g=new Map();[...S.notes].sort((a,b)=>b.c-a.c).forEach(w=>{const k=noteRec(w).g||'';if(!g.has(k))g.set(k,[]);g.get(k).push(w)});
+ [...g.keys()].sort().forEach(k=>{const head_=row(openG.has(k)?'📂':'📁',k||L('General','Të përgjithshme','Genel'),String(g.get(k).length));head_.onclick=()=>{openG.delete(k)||openG.add(k);show('notes')};main.append(head_);
+  if(openG.has(k))g.get(k).forEach(w=>{const o=noteRec(w),c=row(icon,o.t,(o.n||'').slice(0,80));c.onclick=()=>noteForm(w);main.append(c);sw(c,gone('notes',y=>y.c===w.c))})});
+}
+const canon=v=>Array.isArray(v)?'['+v.map(canon)+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k]))+'}':JSON.stringify(v);
+let noteJob=null;
+function syncNotes(){if(!C.refresh)return Promise.resolve();return noteJob||(noteJob=doNotes().finally(()=>noteJob=null))}
+async function doNotes(tries=0){
+ const u=await url(),nu=u.replace('.json?','/notes.json?');
+ const r=await fetch(nu,{headers:{'X-Firebase-ETag':'true'}});if(!r.ok)throw Error(r.status);
+ const etag=r.headers.get('ETag'),doc=await r.json();let remote;
+ if(doc)remote=JSON.parse(doc.data).notes||[];else{const old=await (await fetch(u)).json();remote=old&&old.data?JSON.parse(old.data).notes||[]:[]}
+ const key=a=>new Map((a||[]).map(w=>[String(w.x?.c||w.c),w]));
+ const base=key(doc?C.nbase:[]),mine=key(S.notes),theirs=key(remote),out=[];
+ for(const id of new Set([...theirs.keys(),...mine.keys()])){const l=mine.get(id),t=theirs.get(id),b=base.get(id);
+  if(l&&t)out.push(canon(l)===canon(b)?t:l);else if(!b)out.push(l||t)}
+ const changed=canon(out)!==canon(S.notes);S.notes=out;store();
+ if(!doc||canon(out)!==canon(remote)){const p=await fetch(nu,{method:'PUT',headers:etag?{'if-match':etag}:{},body:JSON.stringify({t:Date.now(),data:JSON.stringify({notes:out})})});
+  if(p.status===412&&tries<3)return doNotes(tries+1);if(!p.ok)throw Error(p.status)}
+ C.nbase=out;store();if(changed&&!editing&&page==='notes')show(page);
+}
+const mainPush=push,mainPull=pull;
+push=async u=>{await syncNotes();await mainPush(u)};
+pull=async()=>{await syncNotes();await mainPull()};
+show(page);pull().catch(()=>{});
 </script>
 </body></html>
