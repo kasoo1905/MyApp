@@ -231,7 +231,8 @@ const views={
   ['park','🚗',L('Where is my car','Ku është makina','Arabam nerede'),L('Parking spot and time','Vendi dhe koha e parkimit','Park yeri ve süresi')],
   ['money','💱',L('Currency converter','Këmbimi valutor','Para çevirici'),L('10 currencies','10 valuta','10 para birimi')],
   ['translate','🌐',L('Translator','Përkthyesi','Çevirmen'),L('Translate into several languages','Përkthe në disa gjuhë','Birden çok dile çeviri')]]
-  .filter(x=>shownTools().includes(x[0])).forEach(([k,icon,title,info])=>{const c=put('button',null,'t',()=>show(k)),text=el('span',title);text.append(el('small',info));c.append(el('i',icon),text,el('b','›'))})},
+  .filter(x=>shownTools().includes(x[0])).forEach(([k,icon,title,info])=>{const c=put('button',null,'t',()=>show(k)),text=el('span',title);text.append(el('small',info));c.append(el('i',icon),text,el('b','›'))});
+  if(!shownTools().length)put('p',L('Choose tools under Settings → Sync.','Zgjidh veglat te Cilësimet → Sinkronizimi.','Araçları Ayarlar → Senkronizasyon bölümünden seç.'))},
  park(){head('🚗',L('Save where you parked.','Ruaj ku parkove.','Park yerini kaydet.'));
   if(S.park){const m=Math.floor((Date.now()-S.park.t)/6e4);put('div',`⏱ ${m/60|0} h ${m%60} min`,'c');put('button',L('Directions','Udhëzime','Yol tarifi'),'',()=>open('https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+S.park.p))}
   put('button','📍 '+L('I parked here','Parkova këtu','Buraya park ettim'),'g',()=>navigator.geolocation.getCurrentPosition(p=>{S.park={p:p.coords.latitude+','+p.coords.longitude,t:Date.now()};save();show('park')},()=>alert('GPS ✕')))},
@@ -386,7 +387,7 @@ async function wxRefresh(force){if(wxBusy)return;if(!force&&S.wx&&S.wx.at&&Date.
 setInterval(()=>{if(page==='prayer'&&!document.hidden)wxRefresh(false)},5*60*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&page==='prayer')wxRefresh(false)});
 /* Source's legacy standalone body starts here, after all adapters are ready. */
-applyAccent();show('prayer');pull().catch(()=>{});
+applyAccent();show('prayer');
 
 </script><script>
 const openSettings=views.settings;
@@ -506,16 +507,6 @@ const SHIFTER="\u003c!doctype html>\u003chtml lang=\"en\">\u003chead>\u003cmeta 
 views.vardiya=()=>{const f=el('iframe');f.srcdoc=SHIFTER;f.style.cssText='position:fixed;top:64px;left:0;right:0;margin:0 auto;width:100%;max-width:560px;height:calc(100% - 64px);border:0;z-index:0;background:#0b1220';main.append(f)};
 setInterval(()=>{if(!document.hidden)pull().catch(()=>{})},30000);
 function shownTools(){try{return JSON.parse(localStorage.getItem('shownTools'))||[]}catch(e){return[]}}
-let toolsOpen=false;const baseSet=views.settings;
-views.settings=function(){baseSet();const card=put('div',null,'native-card');card.append(el('h2',L('Tools on this device','Veglat në këtë pajisje','Bu cihazdaki araçlar')));
- const draw=()=>{while(card.children.length>1)card.lastChild.remove();
-  if(!toolsOpen){const i=el('input');i.type='password';i.placeholder=L('Password','Fjalëkalimi','Şifre');card.append(i,el('button',L('Unlock','Hap','Aç'),'',async()=>{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(i.value));if([...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')===((S.pw||[])[0]||'9af15b336e6a9619928537df30b2e6a2376569fcf9d7e773eccede65606529a0')){toolsOpen=true;draw()}else alert(L('Wrong password','Fjalëkalim i gabuar','Yanlış şifre'))}));return}
-  const names={notes:lists.notes[1](),shop:lists.shop[1](),spend:lists.spend[1](),budget:lists.budget[1](),owe:lists.owe[1](),owed:lists.owed[1](),park:L('Where is my car','Ku është makina','Arabam nerede'),money:L('Currency converter','Këmbimi valutor','Para çevirici'),translate:L('Translator','Përkthyesi','Çevirmen')};
-  yeniMenu().forEach(x=>names[x[0]]=x[2]);
-  for(const [k,n] of Object.entries(names)){const row=el('label'),c=el('input');row.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:10px 0';c.type='checkbox';c.checked=shownTools().includes(k);c.style.cssText='width:24px;height:24px';c.onchange=()=>localStorage.setItem('shownTools',JSON.stringify(c.checked?[...shownTools(),k]:shownTools().filter(x=>x!==k)));row.append(el('span',n),c);card.append(row)}
-  card.append(el('button',L('Lock','Mbyll','Kilitle'),'',()=>{toolsOpen=false;draw()}))};
- draw()};
-
 /* Gruplu notlar + ayri parca esitleme: users/<uid>/notes (Android ile ayni bicim) */
 let curG=null,byDate=false;
 const fold=s=>String(s||'').replace(/[İIı]/g,'i').toLowerCase();
@@ -609,15 +600,17 @@ function pageMenu(p){
  wrap.append(b,list,file);main.append(wrap);
 }
 const showPlain=show;show=function(p){showPlain(p);pageMenu(p)};
-show(page);pull().catch(()=>{});
+show(page);
 </script>
 <script>
 /* Secmeli, sifreli esitleme. Varsayilan: hepsi kapali. */
 const GROUPS={notes:['notes'],shop:['shop'],money:['spend','budget','owe','owed'],alarms:['alarms','plans'],tools:['vard','zekat','yol','packs','park'],dhikr:['tasbih','every']};
 const isOn=g=>!!(C.on||{})[g];
-if(!C.v2){ /* eski veriler bulutta duruyorsa bu cihazdan kaldir */
- if(C.refresh&&!C.dirty){try{localStorage.setItem('app_before',JSON.stringify(S))}catch(e){}for(const k of Object.values(GROUPS).flat())if(Array.isArray(S[k]))S[k]=[];delete C.nbase}
- C.v2=1;store()}
+if(!C.v3){ /* bir kez: web bos baslar, anahtarlar kapali; veri anahtar acilinca gelir */
+ try{localStorage.setItem('app_before_v3',JSON.stringify(S))}catch(e){}
+ for(const k of Object.values(GROUPS).flat())if(Array.isArray(S[k]))S[k]=[];
+ Object.assign(S,{tasbih:0,every:0,park:null,t:0});delete S.vard;
+ Object.assign(C,{on:{},dirty:false,v2:1,v3:1});delete C.nbase;store()}
 const uni=(a,b)=>{if(!Array.isArray(a)&&!Array.isArray(b))return b??a;const m=new Map();for(const y of [...(a||[]),...(b||[])])m.set(y?.x?.c||y?.c||JSON.stringify(y),y);return [...m.values()]};
 async function cloud(){const u=await url(),r=await fetch(u);if(!r.ok)throw Error(r.status);const j=await r.json();return{u,j,d:j&&j.data?JSON.parse(j.data):{}}}
 const keysOn=()=>Object.keys(GROUPS).filter(g=>g!=='notes'&&isOn(g)).flatMap(g=>GROUPS[g]);
@@ -630,7 +623,6 @@ async function toggle(g,on){C.on={...C.on,[g]:on};if(g==='notes')delete C.nbase;
 const sha=async v=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let syncOpen=false;const preSync=views.settings;
 views.settings=function(){preSync();
- for(const c of [...main.children])if(c.querySelector('h2')?.textContent===L('Tools on this device','Veglat në këtë pajisje','Bu cihazdaki araçlar'))c.remove();
  const card=el('details',null,'native-section'),body=el('div',null,'section-body');card.append(el('summary',L('Sync','Sinkronizimi','Senkronizasyon')),body);card.open=syncOpen;
  const after=[...main.children].find(c=>c.querySelector('summary')?.textContent===L('Backup','Kopja rezervë','Yedekleme'));after?after.after(card):main.append(card);
  const draw=()=>{body.replaceChildren();
@@ -638,6 +630,10 @@ views.settings=function(){preSync();
   const names={notes:L('Notes','Shënime','Notlar'),shop:L('Shopping list','Lista e blerjeve','Alışveriş listesi'),money:L('Money (expenses, savings, debts)','Paratë','Para (harcama, birikim, borç)'),alarms:L('Alarms and silent schedules','Alarmet dhe programet','Alarmlar ve sessiz programlar'),tools:L('Other tools','Veglat e tjera','Diğer araçlar'),dhikr:L('Dhikr counter','Numëruesi i dhikrit','Zikir sayacı')};
   for(const g in GROUPS)body.append(nativeSwitch(names[g],isOn(g),on=>{toggle(g,on).catch(e=>alert('✕ '+e.message))}));
   if(!C.refresh)body.append(el('p',L('Sign in under Account first.','Së pari hyr te Llogaria.','Önce Hesap bölümünden giriş yap.')));
+  body.append(el('h2',L('Tools on this device','Veglat në këtë pajisje','Bu cihazdaki araçlar')));
+  const tools={notes:lists.notes[1](),shop:lists.shop[1](),spend:lists.spend[1](),budget:lists.budget[1](),owe:lists.owe[1](),owed:lists.owed[1](),park:L('Where is my car','Ku është makina','Arabam nerede'),money:L('Currency converter','Këmbimi valutor','Para çevirici'),translate:L('Translator','Përkthyesi','Çevirmen')};
+  yeniMenu().forEach(x=>tools[x[0]]=x[2]);
+  for(const [k,n] of Object.entries(tools)){const row=el('label'),c=el('input');row.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:10px 0';c.type='checkbox';c.checked=shownTools().includes(k);c.style.cssText='width:24px;height:24px';c.onchange=()=>localStorage.setItem('shownTools',JSON.stringify(c.checked?[...shownTools(),k]:shownTools().filter(x=>x!==k)));row.append(el('span',n),c);body.append(row)}
   const n=el('input');n.type='password';n.placeholder=L('New password','Fjalëkalim i ri','Yeni şifre');body.append(n,el('button',L('Change password','Ndrysho fjalëkalimin','Şifreyi değiştir'),'',async()=>{if(!n.value)return;S.pw=[await sha(n.value)];save();n.value='';alert('✓')}))};draw()};
 if(page==='settings')show(page);else show(page);pull().catch(()=>{});
 </script>
