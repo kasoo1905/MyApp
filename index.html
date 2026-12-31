@@ -579,7 +579,7 @@ pull=async()=>{await syncNotes();await mainPull()};
 /* Her sayfada Shifter gibi sag ust menu */
 const SEC={notes:['notes'],shop:['shop'],spend:['spend'],budget:['budget'],owe:['owe'],owed:['owed'],alarms:['alarms'],plans:['plans'],dhikr:['tasbih','every'],zekat:['zekat'],yol:['yol'],bavul:['packs']};
 function pageMenu(p){
- main.querySelector('.pm')?.remove();if(['settings','vardiya','tr'].includes(p)||editing)return;
+ main.querySelector('.pm')?.remove();if(p!=='notes'||editing)return;
  main.style.position='relative';const h=main.querySelector('h1');if(h){h.style.paddingRight='58px';if(h.nextElementSibling?.tagName==='P')h.nextElementSibling.style.paddingRight='58px'}
  const keys=SEC[p],app=p==='notes'?'myapp-notes':'myapp-web-'+(keys?p:'all');
  const wrap=el('div',null,'pm'),list=el('div'),file=el('input');file.type='file';file.accept='.json';file.hidden=true;list.hidden=true;
