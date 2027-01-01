@@ -253,6 +253,8 @@ $('add').onclick=()=>adder&&adder();
 function goBack(){
  if(window.onpopstate){history.back();return}
  if(views.pset){views.pset=false;show('prayer');scrollTo(0,0);return}
+ const fr=document.querySelector('main iframe');
+ if(page==='vardiya'&&fr&&fr.contentWindow&&fr.contentWindow.shiftTab&&fr.contentWindow.shiftTab()!==0){fr.contentWindow.shiftGo(0);return}
  const top=['prayer','compass','dhikr','tools','watches','settings'];
  if(!top.includes(page)){show('tools');return}
  if(page!=='prayer')show('prayer');
