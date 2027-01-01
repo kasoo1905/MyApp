@@ -274,7 +274,7 @@ $('mb').onclick=()=>{const n=$('nav');n.hidden=!n.hidden;n.replaceChildren();
 /* Sync: newest save wins */
 async function url(){const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+C.key,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:C.refresh})}),j=await r.json();return `${C.db}/users/${j.user_id}.json?auth=${j.id_token}`}
 async function pull(){if(!C.refresh)return;const u=await url(),j=await (await fetch(u)).json();
- if(j&&j.data&&j.t>S.t){const d=JSON.parse(j.data);for(const k of SPLITW)if(j[k]!==undefined&&j[k]!==null)d[k]=j[k];delete d.notes;Object.assign(S,d);for(const k in lists)if(k!='notes')S[k]=d[k]||[];C.dirty=false;store();if(!editing)show(page)}else await push(u)}
+ if(j&&j.data&&j.t>S.t){const d=JSON.parse(j.data);if(typeof j.patrola==='string')d.patrola=j.patrola;delete d.notes;Object.assign(S,d);for(const k in lists)if(k!='notes')S[k]=d[k]||[];C.dirty=false;store();if(!editing)show(page)}else await push(u)}
 const SPLITW=['shop','spend','budget','owe','owed','alarms','plans','vard','packs','zekat','yol','park','gem'];
 async function push(u){if(!C.refresh||!S.t)return;const {times,rates,notes,...d}=S;const uu=u||await url();const r=await fetch(uu,{method:'PATCH',keepalive:true,body:JSON.stringify({t:S.t,data:JSON.stringify(d)})});if(r.ok){C.dirty=false;store();for(const k of SPLITW){if(d[k]===undefined)continue;fetch(uu.replace(/\.json\?/,'/'+k+'.json?'),{method:'PUT',keepalive:true,body:JSON.stringify(d[k])}).catch(()=>{})}}}
 document.addEventListener('visibilitychange',()=>{(document.hidden?(C.dirty?push():Promise.resolve()):pull()).catch(()=>{})});
