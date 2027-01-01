@@ -712,7 +712,7 @@ views.settings=function(){
   b.append(el('div',L('ACCOUNT','LLOGARIA','HESAP'),'sync-label'));
   const st=el('p','','sync-status');const stat=()=>{st.textContent=C.refresh?(C.status||'✓ '+(C.mail||'')):L('Not signed in','Pa hyrë','Giriş yapılmadı')};stat();b.append(st);
   const inp=(ph,v,t)=>{const i=el('input');i.placeholder=ph;i.type=t||'text';i.value=v||'';b.append(i);return i};
-  const key=inp('API key',C.key),db=inp('Database URL',C.db),mail=inp('Email',C.mail,'email'),pw=inp(L('Password','Fjalëkalimi','Şifre'),'','password');
+  const key=inp('API key',C.key||DEF_KEY),db=inp('Database URL',C.db||DEF_DB),mail=inp('Email',C.mail,'email'),pw=inp(L('Password','Fjalëkalimi','Şifre'),'','password');key.style.display='none';db.style.display='none';
   const two=el('div',null,'sync-two');
   const done=e=>{C.status=e?'✕ '+String(e).slice(0,120):'✓ '+new Date().toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).replace(',','');store();stat();toast(e?'✕ '+e:'✓')};
   two.append(el('button',L('Sign in','Hyr','Giriş yap'),'g',async()=>{if(!pw.value)return toast(L('Enter the password','Shkruaj fjalëkalimin','Şifreyi yaz'));Object.assign(C,{key:key.value.trim(),db:db.value.trim().replace(/\/$/,''),mail:mail.value.trim()});
