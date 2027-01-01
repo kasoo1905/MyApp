@@ -56,6 +56,7 @@ const store=()=>{try{localStorage.setItem('app',JSON.stringify(S));localStorage.
 const save=()=>{uniqIds();S.t=Date.now();C.dirty=true;store();clearTimeout(window.pt);window.pt=setTimeout(()=>push().catch(()=>{}),2000)};
 function el(tag,text,cls,click){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;if(click)e.onclick=click;return e}
 const put=(...a)=>{const e=el(...a);main.append(e);return e};
+const DEF_KEY='AIzaSyC95qg6GiPEDU-qOzy4khGjQmkeqJ0MT2k',DEF_DB='https://shifter-1eb67-default-rtdb.firebaseio.com';
 function field(ph,val,type){const i=put('input');i.placeholder=ph;i.type=type||'text';i.value=val??'';return i}
 const head=(t,d)=>{put('h1',t);put('p',d)};
 const P=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'],N={en:P,sq:['Sabahu','Lindja','Dreka','Ikindia','Akshami','Jacia'],tr:['Sabah','Güneş','Öğle','İkindi','Akşam','Yatsı']};
@@ -248,7 +249,7 @@ const views={
   put('p',L('Backup file','Skedari rezervë','Yedek dosyası'));
   put('button','💾','',()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)]));a.download='myapp-web.json';a.click()});
   const f=field('','','file');f.onchange=async()=>{try{Object.assign(S,JSON.parse(await f.files[0].text()));save();show('settings')}catch(e){alert('✕')}};
-  put('p','Firebase sync');const key=field('API key',C.key),db=field('Database URL',C.db),mail=field('Email',C.mail,'email'),pw=field(L('Password','Fjalëkalimi','Şifre'),'','password');
+  put('p','Firebase sync');const key=field('API key',C.key||DEF_KEY),db=field('Database URL',C.db||DEF_DB),mail=field('Email',C.mail,'email'),pw=field(L('Password','Fjalëkalimi','Şifre'),'','password');key.hidden=true;db.hidden=true;
   put('button',L('Sign in','Hyr','Giriş yap'),'g',async()=>{Object.assign(C,{key:key.value.trim(),db:db.value.trim().replace(/\/$/,''),mail:mail.value.trim()});
    try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+C.key,{method:'POST',body:JSON.stringify({email:C.mail,password:pw.value,returnSecureToken:true})}),j=await r.json();
    if(!j.refreshToken)throw j.error?.message;C.refresh=j.refreshToken;delete C.nbase;store();await pull();alert('✓')}catch(e){alert('✕ '+e)}})}};
@@ -557,8 +558,7 @@ function noteGroups(icon){
    .sort((a,b)=>byDate?a[1].t.localeCompare(b[1].t,'tr'):b[1].c-a[1].c)
    .forEach(([w,o])=>{const r=add('',o.t,new Date(o.c).toLocaleDateString({en:'en-GB',sq:'sq',tr:'tr'}[S.lang],{day:'numeric',month:'short'}),()=>noteRead(w,q.value));r.style.background='#0b1220';if(curG===DEL||curG===OLD)sw(r,()=>{if(confirm(L('Delete forever?','Të fshihet përgjithmonë?','Kalıcı olarak silinsin mi?')))gone('notes',y=>y.c===w.c)()});else if(editMode)sw(r,()=>{flag(w,'del',Date.now());show('notes')})})}
  q.oninput=draw;draw();
- if(curG!==null)main.append(backBtn(()=>{curG=null;show('notes')},'position:sticky;bottom:12px;width:calc(100% - 130px);margin-top:14px'));
-}
+ }
 function noteRead(w,find=''){const o=noteRec(w),box=el('div'),top=el('div'),q=el('input'),page=el('div');let then=null;
  css(box,'position:fixed;inset:0;z-index:20;background:#141414;display:flex;flex-direction:column');
  css(top,'background:#222;padding:calc(12px + env(safe-area-inset-top)) 14px 12px');
@@ -570,8 +570,7 @@ function noteRead(w,find=''){const o=noteRec(w),box=el('div'),top=el('div'),q=el
  function draw(){const t=o.n||'',s=fold(q.value),h=fold(t);body.replaceChildren();let i=0;
   if(s)for(let j;(j=h.indexOf(s,i))>=0;i=j+s.length)body.append(t.slice(i,j),el('mark',t.slice(j,j+s.length)));
   body.append(t.slice(i));body.querySelector('mark')?.scrollIntoView({block:'center'})}
- page.append(head_,body);const foot=css(el('div'),'border-top:1px solid #2a2a2a;padding:12px 14px calc(12px + env(safe-area-inset-bottom))');
- foot.append(backBtn(()=>history.back(),'width:100%;margin:0'));box.append(top,page,foot);document.body.append(box);
+ page.append(head_,body);box.append(top,page);document.body.append(box);
  q.value=find;q.oninput=draw;draw();history.pushState({read:1},'');
  addEventListener('popstate',()=>{box.remove();if(then)setTimeout(then)},{once:true});
 }
