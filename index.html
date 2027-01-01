@@ -56,7 +56,7 @@ const store=()=>{try{localStorage.setItem('app',JSON.stringify(S));localStorage.
 const save=()=>{uniqIds();S.t=Date.now();C.dirty=true;store();clearTimeout(window.pt);window.pt=setTimeout(()=>push().catch(()=>{}),2000)};
 function el(tag,text,cls,click){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;if(click)e.onclick=click;return e}
 const put=(...a)=>{const e=el(...a);main.append(e);return e};
-const DEF_KEY='',DEF_DB='https://my-app-f1289-default-rtdb.europe-west1.firebasedatabase.app';
+const DEF_KEY='AIzaSyC_4BeBmgMJbewLafo5KL5SRnM3NuATYes',DEF_DB='https://my-app-f1289-default-rtdb.europe-west1.firebasedatabase.app';
 function field(ph,val,type){const i=put('input');i.placeholder=ph;i.type=type||'text';i.value=val??'';return i}
 const head=(t,d)=>{put('h1',t);put('p',d)};
 const P=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'],N={en:P,sq:['Sabahu','Lindja','Dreka','Ikindia','Akshami','Jacia'],tr:['Sabah','Güneş','Öğle','İkindi','Akşam','Yatsı']};
@@ -249,7 +249,7 @@ const views={
   put('p',L('Backup file','Skedari rezervë','Yedek dosyası'));
   put('button','💾','',()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)]));a.download='myapp-web.json';a.click()});
   const f=field('','','file');f.onchange=async()=>{try{Object.assign(S,JSON.parse(await f.files[0].text()));save();show('settings')}catch(e){alert('✕')}};
-  put('p','Firebase sync');const key=field('API key',C.key||DEF_KEY),db=field('Database URL',C.db||DEF_DB),mail=field('Email',C.mail,'email'),pw=field(L('Password','Fjalëkalimi','Şifre'),'','password');db.style.display='none';if(C.key)key.style.display='none';
+  put('p','Firebase sync');const key=field('API key',C.key||DEF_KEY),db=field('Database URL',C.db||DEF_DB),mail=field('Email',C.mail,'email'),pw=field(L('Password','Fjalëkalimi','Şifre'),'','password');db.style.display='none';key.style.display='none';
   put('button',L('Sign in','Hyr','Giriş yap'),'g',async()=>{Object.assign(C,{key:key.value.trim(),db:db.value.trim().replace(/\/$/,''),mail:mail.value.trim()});
    try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+C.key,{method:'POST',body:JSON.stringify({email:C.mail,password:pw.value,returnSecureToken:true})}),j=await r.json();
    if(!j.refreshToken)throw j.error?.message;C.refresh=j.refreshToken;delete C.nbase;store();await pull();alert('✓')}catch(e){alert('✕ '+e)}})}};
