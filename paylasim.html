@@ -1,0 +1,35 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benimle paylaşılanlar</title>
+<style>body{font:16px system-ui;background:#0b1220;color:#eee;max-width:600px;margin:auto;padding:16px}input,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:4px 0;border-radius:10px;border:0;background:#334155;color:#fff}.c{background:#1e293b;border-radius:10px;padding:10px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h2>Benimle paylaşılanlar</h2><div id="m"></div>
+<script>
+const KEY='AIzaSyC_4BeBmgMJbewLafo5KL5SRnM3NuATYes',DB='https://my-app-f1289-default-rtdb.europe-west1.firebasedatabase.app';
+const N={patrola:'Patrola',notes:'Notlar',alarms:'Alarmlar',plans:'Sessiz programlar',shop:'Alışveriş',spend:'Harcamalar',budget:'Bütçe',owe:'Borçlar',owed:'Alacaklar',vard:'Vardiya'};
+const box=document.getElementById('m');
+const el=(t,x,f)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(f)e.onclick=f;box.append(e);return e};
+const api=async(n,b)=>{const j=await(await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+n+'?key='+KEY,{method:'POST',body:JSON.stringify(b)})).json();if(j.error)throw Error(j.error.message);return j};
+const run=f=>async()=>{try{await f()}catch(e){alert('✕ '+e.message)}};
+let tok,mail;
+const get=async p=>{const r=await fetch(DB+'/'+p+'.json?auth='+tok);if(!r.ok)throw Error('İzin yok ('+r.status+')');return r.json()};
+function login(){box.replaceChildren();const m=el('input');m.placeholder='E-posta';m.type='email';const p=el('input');p.placeholder='Şifre';p.type='password';
+ const go=async n=>{const j=await api(n,{email:m.value.trim(),password:p.value,returnSecureToken:true});tok=j.idToken;mail=j.email.toLowerCase();
+  const u=(await api('lookup',{idToken:tok})).users[0];
+  if(!u.emailVerified){await api('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:tok});alert('E-postana doğrulama bağlantısı gönderildi. Tıkladıktan sonra tekrar giriş yap.');return}
+  await home()};
+ el('button','Giriş yap',run(()=>go('signInWithPassword')));el('button','Yeni hesap aç',run(()=>go('signUp')))}
+async function home(){const inv=await get('invites/'+encodeURIComponent(mail.replaceAll('.',',')))||{};box.replaceChildren();
+ if(!Object.keys(inv).length)el('p','Seninle henüz bir şey paylaşılmamış.');
+ for(const [uid,v] of Object.entries(inv)){el('h3',v.mail);for(const s in v.s)if(N[s])el('button',N[s],run(()=>open_(uid,s)))}
+ el('button','Çıkış',()=>{tok=null;login()})}
+const text=o=>{if(o===null||typeof o!=='object')return String(o);const x=o.x&&typeof o.x==='object'?o.x:null;
+ if('num' in o)return [o.num,o.name,o.addr,o.group].filter(Boolean).join('\n');
+ if(x&&(x.t||x.n))return [x.t,x.n,x.a].filter(Boolean).join('\n');
+ return [o.t,o.lt,o.a,o.b].filter(v=>v!==''&&v!=null).join(' · ')||JSON.stringify(o)};
+async function open_(uid,s){const part=await get('users/'+uid+(s==='notes'?'/notes':'/parts/'+s));let v=part?JSON.parse(part.data)[s]:[];
+ if(s==='patrola'&&typeof v==='string')v=JSON.parse(v);
+ if(s==='notes')v=v.filter(w=>!w.x?.del&&!w.x?.old);
+ box.replaceChildren();el('button','← Geri',run(home));el('h3',N[s]);
+ const a=Array.isArray(v)?v:v?[v]:[];if(!a.length)el('p','Kayıt yok.');
+ for(const o of a){const d=el('div',text(o));d.className='c';if(o&&/^https?:\/\//.test(o.maps||'')){const l=document.createElement('a');l.href=o.maps;l.textContent='\nHaritada aç';l.style.color='#5eead4';d.append(l)}}}
+login();
+</script>
