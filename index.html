@@ -550,7 +550,7 @@ views.watches=()=>{head(L('Watches','Orët','Saatler'),L('Calls, notifications a
 function noteGroups(icon){
  const bar=css(el('div'),'display:flex;gap:10px;margin:8px 0'),q=css(el('input'),boxCss+';flex:1'),list=el('div');
  q.placeholder=curG===null?L('Search folders or notes','Kërko','Klasör veya not ara'):L('Search','Kërko','Ara');
- bar.append(q,css(el('button',editMode?L('Done','Gati','Bitti'):L('Edit','Ndrysho','Düzenle'),'',()=>{editMode=!editMode;show('notes')}),boxCss),css(el('button','⇅','',()=>{byDate=!byDate;draw()}),boxCss));main.append(bar,list);
+ bar.append(q,css(el('button','⇅','',()=>{byDate=!byDate;draw()}),boxCss),css(el('button',editMode?L('Done','Gati','Bitti'):L('Edit','Ndrysho','Düzenle'),'',()=>{editMode=!editMode;show('notes')}),'background:none;border:0;color:#fff;font-size:17px;width:auto;margin:0;padding:12px 6px 12px 10px'));main.append(bar,list);
  function add(left,name,right,f){const r=css(el('div',null,'',f),line),n=css(el('span',name),'flex:1;overflow-wrap:anywhere');if(left)r.append(css(el('span',left),'font-size:30px'));r.append(n,css(el('span',right),'color:#aaa;font-size:15px;background:'+(left?'#222;border-radius:20px;padding:6px 16px':'none')));list.append(r);return r}
  function draw(){list.replaceChildren();const s=fold(q.value);
   if(curG===null){const g=new Map();S.notes.filter(w=>inView(noteRec(w))).forEach(w=>{const k=noteRec(w).g||'',v=g.get(k)||{n:0,c:0};v.n++;v.c=Math.max(v.c,w.c);g.set(k,v)});
