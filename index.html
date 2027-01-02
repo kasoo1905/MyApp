@@ -475,7 +475,16 @@ views.translate=function(){
 </script>
 <script>
 function yeniMenu(){return [['vardiya','🗓',L('Shifts','Ndërrimet','Vardiya'),L("Your shift list by date","Lista e ndërrimeve sipas datës","Tarihe göre vardiya listen")],['zekat','🤲',L('Zakat','Zekati','Zekât hesabı'),L("Work out the zakat you owe","Llogarit zekatin që duhet","Vereceğin zekâtı hesapla")],['yol','⛽',L('Trip cost','Kosto e rrugës','Yol masrafı'),L("Fuel cost of your trip","Kostoja e karburantit për rrugën","Yolun yakıt masrafı")],['bavul','📋',L('My lists','Listat e mia','Listelerim'),L("Your lists of things to take","Listat e gjërave që merr","Yanına alacakların listeleri")],['tara','📄',L('Scanner','Skaneri','Belge tarayıcı'),L("Turn a document photo into PDF","Ktheje foton e dokumentit në PDF","Belge fotoğrafını PDF yap")],['ses','🎙',L('Voice notes','Shënime me zë','Sesli not'),L("Record by speaking, listen later","Regjistro me zë, dëgjo më vonë","Konuşarak kaydet, sonra dinle")]]}
-function calc(key,hints,f){const i=hints.map((h,n)=>{put('p',h);return field(h,(S[key]||[])[n]||'','number')}),out=put('h1',''),run=()=>out.textContent=f(i.map(y=>+y.value||0));if(S[key])run();i.forEach(x=>x.oninput=()=>{S[key]=i.map(y=>y.value);save();run()})}
+function calc(key,hints,f){let a=S[key]||[];if(a.length&&typeof a[0]!=='object')a=a.some(x=>x)?[{c:1,n:'',v:a}]:[];S[key]=a;
+ const res=v=>f(hints.map((h,n)=>+String(v[n]||'').replace(',','.')||0));
+ const form=n=>{const old=a[n];editor(old?L('Edit','Ndrysho','Düzenle'):L('New entry','Regjistrim i ri','Yeni kayıt'),inp=>{
+  const name=inp(L('Name','Emri','Ad'),old?.n),i=hints.map((h,k)=>{const x=inp(h,old?.v?.[k]);x.type='number';return x}),out=el('h1'),run=()=>out.textContent=res(i.map(x=>x.value));
+  i.forEach(x=>x.oninput=run);run();name.parentNode.append(out,el('button',L('Save','Ruaj','Kaydet'),'',()=>history.back()));
+  return()=>{const v=i.map(x=>x.value);if(!old&&!name.value.trim()&&v.every(x=>!x))return;upsert(key,old,{c:old?old.c:Date.now(),n:name.value.trim(),v})}})};
+ if(!a.length)put('p',L('No entries yet','Ende pa regjistrime','Henüz kayıt yok'));
+ a.map((o,n)=>[o,n]).reverse().forEach(([o,n])=>{const c=row(key==='zekat'?'🤲':'⛽',o.n||(o.c>1?new Date(o.c).toLocaleDateString({en:'en-GB',sq:'sq',tr:'tr'}[S.lang]):L('Entry','Regjistrim','Kayıt')),res(o.v||[]),el('button','✎','',()=>form(n)));
+  c.onclick=()=>form(n);sw(c,()=>{a.splice(n,1);save();show(page)})});
+ adder=()=>form(-1)}
 views.zekat=()=>{head(yeniMenu()[1][2],yeniMenu()[1][3]);calc('zekat',[L('Money','Paratë','Para'),L('Gold (grams)','Ari (gram)','Altın (gram)'),L('Price of 1 g gold','Çmimi i 1 g ari','1 gram altın fiyatı'),L('Trade goods','Mall tregtar','Ticaret malı'),L('Debts','Borxhet','Borçlar')],([m,g,p,x,d])=>{const t=m+g*p+x-d;return !p?L('Enter the gold price','Shkruaj çmimin e arit','Altın fiyatını yaz'):t<85*p?L('Below nisab: no zakat',"Nën nisab: s'ka zekat",'Nisabın altında: zekât yok'):(t*.025).toFixed(2)})};
 views.yol=()=>{head(yeniMenu()[2][2],yeniMenu()[2][3]);calc('yol',[L('Distance (km)','Distanca (km)','Mesafe (km)'),L('Litres per 100 km','Litra për 100 km',"100 km'de litre"),L('Price per litre','Çmimi për litër','Litre fiyatı')],([k,l,p])=>(k*l/100*p).toFixed(2))};
 function packForm(n){const old=S.packs[n];editor(old?L('Edit list','Ndrysho listën','Listeyi düzenle'):L('New list','Listë e re','Yeni liste'),inp=>{
