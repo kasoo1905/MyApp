@@ -268,9 +268,12 @@ const views={
   put('button','💾','',()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)]));a.download='myapp-web.json';a.click()});
   const f=field('','','file');f.onchange=async()=>{try{Object.assign(S,JSON.parse(await f.files[0].text()));save();show('settings')}catch(e){alert('✕')}};
   put('p','Firebase sync');const key=field('API key',C.key||DEF_KEY),db=field('Database URL',C.db||DEF_DB),mail=field('Email',C.mail,'email'),pw=field(L('Password','Fjalëkalimi','Şifre'),'','password');db.style.display='none';key.style.display='none';
+  put('p',C.refresh?L('Signed in','U hyrë','Giriş yapıldı'):L('Not signed in','Pa hyrë','Giriş yapılmadı'));
+  put('button',L('Sync now','Sinkronizo tani','Şimdi eşitle'),'',async()=>{if(!C.refresh){alert(L('Sign in first','Hyr së pari','Önce giriş yap'));return}try{await pull();await push();alert('✓')}catch(e){alert('✕ '+e)}});
   put('button',L('Sign in','Hyr','Giriş yap'),'g',async()=>{Object.assign(C,{key:key.value.trim(),db:db.value.trim().replace(/\/$/,''),mail:mail.value.trim()});
    try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+C.key,{method:'POST',body:JSON.stringify({email:C.mail,password:pw.value,returnSecureToken:true})}),j=await r.json();
-   if(!j.refreshToken)throw j.error?.message;C.refresh=j.refreshToken;delete C.nbase;store();await pull();alert('✓')}catch(e){alert('✕ '+e)}})}};
+   if(!j.refreshToken)throw j.error?.message;C.refresh=j.refreshToken;delete C.nbase;store();await pull();alert('✓')}catch(e){alert('✕ '+e)}});
+  put('button',L('Reset password','Rivendos fjalëkalimin','Şifremi unuttum'),'',async()=>{const m=mail.value.trim();if(!m){alert(L('Enter your e-mail first','Shkruaj e-mailin','Önce e-posta yaz'));return}try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+(key.value.trim()||DEF_KEY),{method:'POST',body:JSON.stringify({requestType:'PASSWORD_RESET',email:m})}),j=await r.json();if(j.error)throw j.error.message;alert(L('Reset e-mail sent','Emaili u dërgua','Sıfırlama e-postası gönderildi'))}catch(e){alert('✕ '+e)}})}};
 function show(p){try{uniqIds()}catch(e){}page=p;adder=null;main.replaceChildren();$('nav').hidden=true;(views[p]||(()=>list(p)))();$('add').hidden=!adder;$('add').textContent=L('+ Add','+ Shto','+ Ekle')}
 $('add').onclick=()=>adder&&adder();
 function goBack(){
