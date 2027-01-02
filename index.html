@@ -722,6 +722,7 @@ views.settings=function(){
    try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+C.key,{method:'POST',body:JSON.stringify({email:C.mail,password:pw.value,returnSecureToken:true})}),j=await r.json();if(!j.refreshToken)throw j.error?.message||'?';C.refresh=j.refreshToken;delete C.nbase;store();pw.value='';await pull();done()}catch(e){done(e.message||e)}}),
    el('button','🔄 '+L('Sync now','Sinkronizo tani','Şimdi eşitle'),'',()=>{if(!C.refresh)return toast(L('Sign in first','Hyr së pari','Önce giriş yap'));st.textContent='…';pull().then(()=>done()).catch(e=>done(e.message||e))}));
   b.append(two);
+  b.append(el('button',L('Create account','Krijo llogari','Yeni hesap aç'),'',async()=>{try{if(pw.value.length<6)return toast(L('At least 6 characters','Të paktën 6 shenja','Şifre en az 6 karakter'));const j=await idApi('signUp',{email:mail.value.trim(),password:pw.value,returnSecureToken:true});await idApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken});pw.value='';alert(L('Check your e-mail, then sign in','Shiko e-mailin, pastaj hyr','E-postana gelen bağlantıya tıkla, sonra Giriş yap'))}catch(e){toast('✕ '+e.message)}}));
   b.append(el('div',L('WHAT TO SYNC','ÇFARË TË SINKRONIZOHET','NE EŞİTLENSİN'),'sync-label'));
   noteText(b,L('Only what you switch on is synced. The rest stays on this device.','Sinkronizohet vetëm ajo që ndez. Të tjerat mbeten në këtë pajisje.','Sadece açtıkların eşitlenir. Diğerleri bu cihazda kalır.'));
   const rows=[];const all=nativeSwitch('🌐  '+L('Everything','Gjithçka','Her şey (tüm uygulama)'),allOn(),on=>{for(const r of rows)r.checked=on;toggleAll(on).catch(e=>toast('✕ '+e.message))});all.classList.add('sync-all');b.append(all);
@@ -740,5 +741,44 @@ views.settings=function(){
 };
 if(page==='settings')show('settings');
 </script>
-<style>#nav{max-height:calc(100dvh - 72px);overflow-y:auto;flex-wrap:nowrap!important}#nav button{flex-shrink:0}</style></body></html>
+<style>#nav{max-height:calc(100dvh - 72px);overflow-y:auto;flex-wrap:nowrap!important}#nav button{flex-shrink:0}</style><script>
+/* Yonetici disindaki hesaplar: tum uygulama acik, yalnizca izin verilen bolumler dolu, buluta veri yazilmaz. */
+const ADMIN='androidkasm@gmail.com';
+async function idApi(n,b){const j=await(await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+n+'?key='+DEF_KEY,{method:'POST',body:JSON.stringify(b)})).json();if(j.error)throw Error(j.error.message);return j}
+(()=>{
+const SH=['notes','patrola','alarms','plans','shop','spend','budget','owe','owed','vard','park','zekat','yol','packs'];
+const empty=k=>{if(k==='patrola')S.patrola='[]';else if(k==='vard')delete S.vard;else if(k==='park')S.park=null;else S[k]=[]};
+let busy=null,asked=false;
+/* Kimlik, yazilan e-postadan degil oturumun kendisinden okunur */
+async function who(){if(!C.refresh)return null;
+ if(C.whoFor!==C.refresh){const tok=(await url()).split('auth=')[1],me=(await idApi('lookup',{idToken:tok})).users[0],m=me.email.toLowerCase();
+  if((C.who&&C.who!==m)||(!C.who&&m!==ADMIN)){try{localStorage.setItem('app_before_switch',JSON.stringify(S))}catch(e){}
+   SH.forEach(empty);S.t=0;Object.assign(C,{on:{},dirty:false,filled:[]});delete C.nbase;delete C.seen;delete C.asked}
+  C.who=m;C.whoFor=C.refresh;store()}
+ return C.who}
+const read=async u=>{const r=await fetch(u);if(r.status===401)return null;if(!r.ok)throw Error(r.status);return r.json()};
+async function load(){
+ const tok=(await url()).split('auth=')[1],me=(await idApi('lookup',{idToken:tok})).users[0];
+ if(!me.emailVerified){if(!asked){asked=true;await idApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:tok})}throw Error('E-postana gelen doğrulama bağlantısına tıkla')}
+ const key=encodeURIComponent(C.who.replaceAll('.',',')),q='.json?auth='+tok;
+ const inv=await read(C.db+'/invites/'+key+q)||{},got={};
+ for(const [uid,v] of Object.entries(inv))for(const k of SH){if(!v.s||!v.s[k])continue;
+  const p=await read(C.db+'/users/'+uid+(k==='notes'?'/notes':'/parts/'+k)+q);if(!p)continue;
+  let val=JSON.parse(p.data)[k];if(val==null)continue;
+  if(k==='alarms'||k==='plans')val=val.map(a=>({...a,done:true}));
+  got[k]=val}
+ if(!Object.keys(inv).length&&!C.asked){const r=await fetch(C.db+'/requests/'+key+q,{method:'PUT',body:JSON.stringify({mail:C.who})});if(r.ok){C.asked=1;store()}}
+ const sig=JSON.stringify(got);if(sig===C.seen||editing)return;
+ for(const k of SH){if(k in got)S[k]=got[k];else if((C.filled||[]).includes(k))empty(k)}
+ C.seen=sig;C.filled=Object.keys(got);store();show(page)}
+const oPush=push,oPull=pull,oNotes=syncNotes,oToggle=toggle,oAll=toggleAll;
+const isAdmin=async()=>(await who())===ADMIN;
+push=async(...a)=>{if(await isAdmin())return oPush(...a)};
+pull=async()=>{const m=await who();if(!m)return;if(m===ADMIN)return oPull();return busy||(busy=load().finally(()=>busy=null))};
+syncNotes=async()=>{if(await isAdmin())return oNotes()};
+toggle=async(...a)=>{if(await isAdmin())return oToggle(...a)};
+toggleAll=async(...a)=>{if(await isAdmin())return oAll(...a)};
+pull().catch(()=>{});
+})();
+</script></body></html>
 <style>main button,main input,main select,main textarea{border-radius:16px!important}</style>
