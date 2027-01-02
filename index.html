@@ -273,10 +273,9 @@ $('mb').onclick=()=>{const n=$('nav');n.hidden=!n.hidden;n.replaceChildren();
  .forEach(x=>n.append(x?el('button',x[1]+'  '+x[2],page==x[0]?'on':'',()=>show(x[0])):el('hr')))};
 /* Sync: newest save wins */
 async function url(){const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+C.key,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:C.refresh})}),j=await r.json();return `${C.db}/users/${j.user_id}.json?auth=${j.id_token}`}
-async function pull(){if(!C.refresh)return;const u=await url(),j=await (await fetch(u)).json();
- if(j&&j.data&&j.t>S.t){const d=JSON.parse(j.data);if(j.patrola&&typeof j.patrola.data==='string'){try{const pd=JSON.parse(j.patrola.data);if(pd&&Array.isArray(pd.patrola))d.patrola=JSON.stringify(pd.patrola)}catch(e){}}delete d.notes;Object.assign(S,d);for(const k in lists)if(k!='notes')S[k]=d[k]||[];C.dirty=false;store();if(!editing)show(page)}else await push(u)}
+async function pull(){}
 const SPLITW=['shop','spend','budget','owe','owed','alarms','plans','vard','packs','zekat','yol','park','gem'];
-async function push(u){if(!C.refresh||!S.t)return;const {times,rates,notes,...d}=S;const uu=u||await url();const r=await fetch(uu,{method:'PATCH',keepalive:true,body:JSON.stringify({t:S.t,data:JSON.stringify(d)})});if(r.ok){C.dirty=false;store();for(const k of SPLITW){if(d[k]===undefined)continue;fetch(uu.replace(/\.json\?/,'/'+(k==='vard'?'shifts':k)+'.json?'),{method:'PUT',keepalive:true,body:JSON.stringify(d[k])}).catch(()=>{})}}}
+async function push(){}
 document.addEventListener('visibilitychange',()=>{(document.hidden?(C.dirty?push():Promise.resolve()):pull()).catch(()=>{})});
 /* Alarms and reminders while the page is open */
 const ask=()=>window.Notification?.permission=='default'&&Notification.requestPermission();
@@ -633,9 +632,10 @@ if(!C.v3){ /* bir kez: web bos baslar, anahtarlar kapali; veri anahtar acilinca 
  Object.assign(S,{tasbih:0,every:0,park:null,t:0});delete S.vard;
  Object.assign(C,{on:{},dirty:false,v2:1,v3:1});delete C.nbase;store()}
 const uni=(a,b)=>{if(!Array.isArray(a)&&!Array.isArray(b))return b??a;const m=new Map();for(const y of [...(a||[]),...(b||[])])m.set(y?.x?.c||y?.c||JSON.stringify(y),y);return [...m.values()]};
-async function cloud(){const u=await url(),r=await fetch(u);if(!r.ok)throw Error(r.status);const j=await r.json();const d=j&&j.data?JSON.parse(j.data):{};if(d.patrola==null){delete d.patrola;try{const p=JSON.parse(j.patrola.data).patrola;if(Array.isArray(p)&&p.length)d.patrola=JSON.stringify(p)}catch(e){}}return{u,j,d}}
+let PARTS={};
+async function cloud(){const u=await url(),r=await fetch(u);if(!r.ok)throw Error(r.status);const j=await r.json();const d=j&&j.data?JSON.parse(j.data):{};delete d.notes;PARTS=(j&&j.parts)||{};for(const [k,p] of Object.entries(PARTS)){try{const o=JSON.parse(p.data);if(k in o)d[k]=o[k]}catch(e){}}if(d.patrola==null){delete d.patrola;try{const p=JSON.parse(j.patrola.data).patrola;if(Array.isArray(p)&&p.length)d.patrola=JSON.stringify(p)}catch(e){}}return{u,j,d}}
 const keysOn=()=>Object.keys(GROUPS).filter(g=>g!=='notes'&&isOn(g)).flatMap(g=>GROUPS[g]);
-async function put_(u,d){const t=Date.now(),r=await fetch(u,{method:'PATCH',body:JSON.stringify({t,data:JSON.stringify(d)})});if(!r.ok)throw Error(r.status);S.t=t;C.dirty=false;store()}
+async function put_(u,d){const t=Date.now(),body={t};for(const [k,v] of Object.entries(d)){if(k==='notes'||v===undefined)continue;const data=JSON.stringify({[k]:v});if(PARTS[k]&&canon(JSON.parse(PARTS[k].data))===canon(JSON.parse(data)))continue;body['parts/'+k]={t,data}}if(Object.keys(body).length>1){const r=await fetch(u,{method:'PATCH',body:JSON.stringify(body)});if(!r.ok)throw Error(r.status);S.t=t}C.dirty=false;store()}
 push=async()=>{if(!C.refresh)return;await syncNotes();const {u,d}=await cloud();for(const k of keysOn())if(k!=='patrola'||S[k]!==undefined)d[k]=S[k]??null;if(S.pw)d.pw=S.pw;await put_(u,d)};
 pull=async()=>{if(!C.refresh)return;await syncNotes();const {j,d}=await cloud();if(d.pw&&!C.dirty)S.pw=d.pw;
  if(isOn('patrola')&&d.patrola&&(!S.patrola||(S.patrola==='[]'&&!C.dirty))){S.patrola=d.patrola;store();if(!editing&&page==='patrola')show(page)}
