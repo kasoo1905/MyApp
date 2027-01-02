@@ -723,16 +723,6 @@ views.settings=function(){
    el('button','🔄 '+L('Sync now','Sinkronizo tani','Şimdi eşitle'),'',()=>{if(!C.refresh)return toast(L('Sign in first','Hyr së pari','Önce giriş yap'));st.textContent='…';pull().then(()=>done()).catch(e=>done(e.message||e))}));
   b.append(two);
   b.append(el('button',L('Create account','Krijo llogari','Yeni hesap aç'),'',async()=>{try{if(pw.value.length<6)return toast(L('At least 6 characters','Të paktën 6 shenja','Şifre en az 6 karakter'));const j=await idApi('signUp',{email:mail.value.trim(),password:pw.value,returnSecureToken:true});await idApi('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:j.idToken});pw.value='';alert(L('Check your e-mail, then sign in','Shiko e-mailin, pastaj hyr','E-postana gelen bağlantıya tıkla, sonra Giriş yap'))}catch(e){toast('✕ '+e.message)}}));
-  b.append(el('div',L('WHAT TO SYNC','ÇFARË TË SINKRONIZOHET','NE EŞİTLENSİN'),'sync-label'));
-  noteText(b,L('Only what you switch on is synced. The rest stays on this device.','Sinkronizohet vetëm ajo që ndez. Të tjerat mbeten në këtë pajisje.','Sadece açtıkların eşitlenir. Diğerleri bu cihazda kalır.'));
-  const rows=[];const all=nativeSwitch('🌐  '+L('Everything','Gjithçka','Her şey (tüm uygulama)'),allOn(),on=>{for(const r of rows)r.checked=on;toggleAll(on).catch(e=>toast('✕ '+e.message))});all.classList.add('sync-all');b.append(all);
-  const add=(g,icon,n)=>{const s=nativeSwitch(icon+'  '+n,isOn(g),on=>{toggle(g,on).catch(e=>toast('✕ '+e.message));all.querySelector('input').checked=allOn()});rows.push(s.querySelector('input'));b.append(s)};
-  add('alarms','⏰',L('Alarms and pills','Alarmet dhe ilaçet','Alarm ve ilaç'));
-  add('plans','🔕',L('Silent schedules','Programet e heshtjes','Sessiz programlar'));
-  b.append(el('div',L('TOOLS','VEGLAT','ARAÇLAR'),'sync-label'));
-  add('vard','🗓',L('Shifts','Ndërrimet','Vardiya'));add('zekat','🤲',L('Zakat','Zekati','Zekât hesabı'));add('yol','⛽',L('Trip cost','Kosto e rrugës','Yol masrafı'));add('packs','📋',L('My lists','Listat e mia','Listelerim'));
-  add('notes','📝',L('Notes','Shënime','Notlar'));add('patrola','🚓','Patrola');add('shop','🛒',L('Shopping list','Lista e blerjeve','Alışveriş listesi'));add('spend','💸',L('Expenses','Shpenzimet','Harcamalar'));add('budget','💰',L('Savings','Kursimet','Birikim'));
-  add('owe','📤',L('I owe','Kam borxh','Verecek'));add('owed','📥',L('Owed to me','Më kanë borxh','Alacak'));add('park','🚗',L('Where is my car','Ku është makina','Arabam nerede'));add('gem','✨',L('Gemini API key','Çelësi Gemini API','Gemini API anahtarı'));
   if(!C.refresh)noteText(b,L('Sign in above first.','Së pari hyr më lart.','Önce yukarıdan giriş yap.'));
 },'🔄');
  // Gemini
@@ -773,8 +763,9 @@ async function load(){
  C.seen=sig;C.filled=Object.keys(got);store();show(page)}
 const oPush=push,oPull=pull,oNotes=syncNotes,oToggle=toggle,oAll=toggleAll;
 const isAdmin=async()=>(await who())===ADMIN;
-push=async(...a)=>{if(await isAdmin())return oPush(...a)};
-pull=async()=>{const m=await who();if(!m)return;if(m===ADMIN)return oPull();return busy||(busy=load().finally(()=>busy=null))};
+let opening=null;const openAll=()=>allOn()?null:(opening||(opening=oAll(true).finally(()=>opening=null)));
+push=async(...a)=>{if(await isAdmin()){if(opening)return;await openAll();return oPush(...a)}};
+pull=async()=>{const m=await who();if(!m)return;if(m===ADMIN){await openAll();return oPull()}return busy||(busy=load().finally(()=>busy=null))};
 syncNotes=async()=>{if(await isAdmin())return oNotes()};
 toggle=async(...a)=>{if(await isAdmin())return oToggle(...a)};
 toggleAll=async(...a)=>{if(await isAdmin())return oAll(...a)};
